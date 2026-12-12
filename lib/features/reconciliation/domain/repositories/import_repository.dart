@@ -34,6 +34,24 @@ class ImportBatch {
   });
 }
 
+/// Uma importação confirmada da mesma fatura do cartão (a prévia ou a fatura
+/// fechada), para não lançar de novo o que ela já trouxe.
+class PriorInvoiceImport {
+  final String batchId;
+  final String fileName;
+  final DateTime createdAt;
+
+  /// Compras e estornos que ela gravou (fora os de ciclo fechado).
+  final List<({DateTime date, int cents, bool isRefund})> lines;
+
+  const PriorInvoiceImport({
+    required this.batchId,
+    required this.fileName,
+    required this.createdAt,
+    required this.lines,
+  });
+}
+
 /// O que o usuário decidiu para um estabelecimento em um cartão ou conta,
 /// para a próxima importação já vir assim.
 class ImportRule {
@@ -73,6 +91,13 @@ abstract class ImportRepository {
   /// Assinaturas das linhas já importadas de um cartão ou conta (fora as de
   /// importações desfeitas e as que ficaram de fora por ciclo fechado).
   Future<Set<String>> importedSignatures(String paymentMethodId);
+
+  /// Importações confirmadas da fatura do cartão que vence em [dueDate], da
+  /// mais antiga para a mais nova.
+  Future<List<PriorInvoiceImport>> priorInvoiceImports({
+    required String paymentMethodId,
+    required DateTime dueDate,
+  });
 
   /// Importações da casa, da mais recente para a mais antiga.
   Future<List<ImportBatch>> getHistory({int limit = 20});

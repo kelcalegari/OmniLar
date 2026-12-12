@@ -7,6 +7,7 @@ import '../../../core/domain/value_objects/money.dart';
 import '../../finance/domain/entities/card_invoice_breakdown.dart';
 import '../../finance/domain/entities/house_expense.dart';
 import '../../p2p/data/datasources/p2p_datasource.dart';
+import '../domain/entities/imported_statement_line.dart';
 import '../domain/entities/installment_plan.dart';
 import '../domain/repositories/import_repository.dart';
 import '../domain/services/import_session.dart';
@@ -271,6 +272,36 @@ class MockImportRepository implements ImportRepository {
       };
 
   @override
+  Future<List<PriorInvoiceImport>> priorInvoiceImports({
+    required String paymentMethodId,
+    required DateTime dueDate,
+  }) async {
+    bool sameDay(DateTime? a) =>
+        a != null && a.year == dueDate.year && a.month == dueDate.month && a.day == dueDate.day;
+    return [
+      for (final stored in _imports.reversed)
+        if (!stored.batch.isUndone &&
+            stored.batch.paymentMethodId == paymentMethodId &&
+            sameDay(stored.batch.invoiceDueDate))
+          PriorInvoiceImport(
+            batchId: stored.batch.id,
+            fileName: stored.batch.fileName,
+            createdAt: stored.batch.createdAt,
+            lines: [
+              for (final record in stored.records)
+                if (record.outcome != LineOutcome.skipped &&
+                    (record.line.isPurchase || record.line.kind == StatementLineKind.refund))
+                  (
+                    date: record.line.date,
+                    cents: record.line.amount.cents,
+                    isRefund: record.line.kind == StatementLineKind.refund,
+                  ),
+            ],
+          ),
+    ];
+  }
+
+  @override
   Future<List<ImportBatch>> getHistory({int limit = 20}) async =>
       [for (final stored in _imports.take(limit)) stored.batch];
 
@@ -304,7 +335,7 @@ class MockImportRepository implements ImportRepository {
     ];
     final lines = [
       for (final stored in batches)
-        for (final record in stored.records) ?invoiceFileLineOf(record, payerId: stored.payerId),
+        for (final record in stored.records) ?invoiceFileLineOf(record, payerId: stored.payerId, batchId: stored.batch.id),
     ];
     // Janela larga: a compra pode contar no ciclo da data dela, e não no do vencimento
     final expenses = await finance.getExpensesForCycle(
@@ -326,6 +357,8 @@ class MockImportRepository implements ImportRepository {
       importedFileTotal: batches.isEmpty
           ? null
           : batches.map((b) => b.batch.total).reduce((a, b) => a.cents >= b.cents ? a : b),
+      lastFileTotal: batches.isEmpty ? null : batches.last.batch.total,
+      lastFileImportedAt: batches.isEmpty ? null : batches.last.batch.createdAt,
       houseExpenses: <String, Money>{
         for (final e in expenses)
           if (e.paymentMethodId == paymentMethodId &&
@@ -436,6 +469,12 @@ class DynamicImportRepository implements ImportRepository {
   @override
   Future<Set<String>> importedSignatures(String paymentMethodId) =>
       _active.importedSignatures(paymentMethodId);
+
+  @override
+  Future<List<PriorInvoiceImport>> priorInvoiceImports({
+    required String paymentMethodId,
+    required DateTime dueDate,
+  }) => _active.priorInvoiceImports(paymentMethodId: paymentMethodId, dueDate: dueDate);
 
   @override
   Future<List<ImportBatch>> getHistory({int limit = 20}) => _active.getHistory(limit: limit);

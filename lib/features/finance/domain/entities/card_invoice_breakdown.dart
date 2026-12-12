@@ -42,6 +42,12 @@ class InvoiceFileLine extends Equatable {
   /// Empréstimo que a linha criou.
   final String? loanId;
 
+  /// Importação de onde veio a linha.
+  final String? batchId;
+
+  /// Data da compra na fatura.
+  final DateTime? date;
+
   const InvoiceFileLine({
     required this.amount,
     required this.kind,
@@ -50,10 +56,12 @@ class InvoiceFileLine extends Equatable {
     this.signature,
     this.expenseId,
     this.loanId,
+    this.batchId,
+    this.date,
   });
 
   @override
-  List<Object?> get props => [amount, isRefund, kind, memberId, signature, expenseId, loanId];
+  List<Object?> get props => [amount, isRefund, kind, memberId, signature, expenseId, loanId, batchId, date];
 }
 
 /// Partes que não são uma linha comum do arquivo.
@@ -122,19 +130,68 @@ class CardInvoiceBreakdown extends Equatable {
   /// nenhuma linha importada criou: devedor e valor.
   final List<({String memberId, Money amount})> manualLoans;
 
+  /// Total do arquivo da importação mais recente (a fatura fechada, quando
+  /// ela veio depois da prévia) e o dia em que foi importado.
+  final Money? lastFileTotal;
+  final DateTime? lastFileImportedAt;
+
   CardInvoiceBreakdown({
     required Iterable<InvoiceFileLine> lines,
     required this.houseExpenses,
     this.importedFileTotal,
     this.manualLoans = const [],
+    this.lastFileTotal,
+    this.lastFileImportedAt,
   }) : lines = _dedupe(lines);
 
   /// A mesma compra em duas importações (prévia e fatura fechada) conta uma vez.
+  ///
+  /// As linhas chegam da importação mais antiga para a mais nova; vale a
+  /// versão da mais nova (a fatura fechada corrige a prévia). A prévia e a
+  /// fatura fechada descrevem a mesma compra com textos diferentes ("Transporte
+  /// 99 SAO PAULO BRA" e "99*"), então a assinatura não basta: linhas de
+  /// importações diferentes são a mesma compra quando ligam a mesma despesa da
+  /// Casa ou quando têm a mesma data e o mesmo valor. Dentro de uma importação,
+  /// compras iguais na mesma data continuam contando cada uma.
   static List<InvoiceFileLine> _dedupe(Iterable<InvoiceFileLine> lines) {
-    final seen = <String>{};
+    final all = lines.toList();
+    final keep = List<bool>.filled(all.length, false);
+    final seenSignatures = <String>{};
+    // Despesa da Casa e a importação que primeiro ficou com ela
+    final seenExpenses = <String, String?>{};
+    // Por (data, valor): quantas já ficaram, e quantas apareceram na importação atual
+    final kept = <String, int>{};
+    final inBatch = <String, int>{};
+    String? currentBatch;
+    for (var i = all.length - 1; i >= 0; i--) {
+      final line = all[i];
+      if (line.batchId != currentBatch) {
+        currentBatch = line.batchId;
+        inBatch.clear();
+      }
+      final signature = line.signature == null ? null : '${line.isRefund}|${line.signature}';
+      if (signature != null && seenSignatures.contains(signature)) continue;
+
+      final expense = line.isRefund ? null : line.expenseId;
+      if (expense != null && seenExpenses.containsKey(expense) && seenExpenses[expense] != line.batchId) continue;
+
+      final date = line.date;
+      if (date != null && line.batchId != null) {
+        final key = '${line.isRefund}|${date.year}-${date.month}-${date.day}|${line.amount.cents}';
+        final occurrence = (inBatch[key] ?? 0) + 1;
+        inBatch[key] = occurrence;
+        // Outra importação já trouxe essa compra tantas vezes quanto esta
+        if ((kept[key] ?? 0) >= occurrence) continue;
+        kept[key] = occurrence;
+      }
+
+      keep[i] = true;
+      if (signature != null) seenSignatures.add(signature);
+      if (expense != null) seenExpenses.putIfAbsent(expense, () => line.batchId);
+    }
     return [
-      for (final line in lines)
-        if (line.signature == null || seen.add('${line.isRefund}|${line.signature}')) line,
+      for (var i = 0; i < all.length; i++)
+        if (keep[i]) all[i],
     ];
   }
 
@@ -249,6 +306,13 @@ class CardInvoiceBreakdown extends Equatable {
   /// (positiva: o banco cobra mais).
   Money differenceFrom(Money bankAmount) => bankAmount - total;
 
+  /// Quanto o app soma a mais (positivo) ou a menos que o arquivo importado
+  /// por último; null sem importação.
+  Money? get differenceFromLastFile {
+    final file = lastFileTotal;
+    return file == null ? null : total - file;
+  }
+
   @override
-  List<Object?> get props => [lines, houseExpenses, importedFileTotal, manualLoans];
+  List<Object?> get props => [lines, houseExpenses, importedFileTotal, manualLoans, lastFileTotal, lastFileImportedAt];
 }

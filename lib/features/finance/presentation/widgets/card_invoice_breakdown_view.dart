@@ -103,6 +103,34 @@ class CardInvoiceBreakdownView extends StatelessWidget {
     null => _count(part.count, 'compra', 'compras'),
   };
 
+  /// Confere o total do app com o arquivo importado por último (a fatura
+  /// fechada): compra repetida ou lançada na fatura errada aparece aqui.
+  static List<Widget> _lastFileCheck(CardInvoiceBreakdown breakdown, TextStyle? small) {
+    final file = breakdown.lastFileTotal!;
+    final difference = breakdown.differenceFromLastFile!;
+    final at = breakdown.lastFileImportedAt;
+    final when = at == null ? '' : ' em ${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')}';
+    return [
+      const SizedBox(height: 4),
+      Row(
+        children: [
+          Expanded(child: Text('Arquivo importado$when', style: small)),
+          Text(file.format(), key: const Key('invoice_breakdown_file_total'), style: small),
+        ],
+      ),
+      if (!difference.isZero)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            'O app soma ${difference.abs().format()} a ${difference.isPositive ? 'mais' : 'menos'} que o arquivo. '
+            '${difference.isPositive ? 'Confira compras repetidas e lançamentos à mão que não são desta fatura.' : 'Confira compras do arquivo que não foram lançadas.'}',
+            key: const Key('invoice_breakdown_file_difference'),
+            style: const TextStyle(fontSize: 12, color: AppColors.folegoWarning, fontWeight: FontWeight.w600),
+          ),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -173,6 +201,7 @@ class CardInvoiceBreakdownView extends StatelessWidget {
               ),
             ],
           ),
+          if (breakdown.lastFileTotal != null) ..._lastFileCheck(breakdown, small),
           if (showBankCheck) ...[const SizedBox(height: 10), BankAmountCheck(total: breakdown.total)],
         ],
       ),
