@@ -8,6 +8,7 @@ import '../../../finance/data/datasources/finance_datasource.dart';
 import '../../../finance/domain/entities/contribution.dart';
 import '../../../finance/domain/entities/house_expense.dart';
 import '../../../p2p/data/datasources/p2p_datasource.dart';
+import '../../../p2p/data/datasources/mock_p2p_datasource.dart';
 import '../../../p2p/domain/entities/p2p_loan.dart';
 import '../../../p2p/domain/services/p2p_calculator.dart';
 import '../../domain/entities/settlement_options.dart';
@@ -422,7 +423,13 @@ class MockSettlementDataSource implements SettlementDataSource {
     for (final loan in loans) {
       // Mesma regra do motor: só parcelas em aberto de empréstimos cobrados no ciclo.
       for (final inst in loan.installmentsChargedIn(summary.cycle)) {
-        await p2pDataSource.payInstallment(inst.id, inst.remainingAmount);
+        final p2p = p2pDataSource;
+        if (p2p is MockP2PDataSource) {
+          // Como no banco: o pagamento do fechamento só sai reabrindo o ciclo
+          await p2p.payInstallmentFromClosing(inst.id, inst.remainingAmount);
+        } else {
+          await p2p.payInstallment(inst.id, inst.remainingAmount);
+        }
       }
     }
 

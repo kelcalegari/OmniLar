@@ -1,19 +1,27 @@
 # Omni Lar — onde estamos e o que falta
 
-Reescrito em 17/10/2026. É o painel de cima do projeto: o que já funciona, o que falta e onde está o detalhe de cada coisa. A visão do produto está em [README_documento_mestre.md](README_documento_mestre.md); o estado técnico do dia a dia, as decisões do dono e os testes manuais pendentes estão em [pendencias_proxima_sessao.md](pendencias_proxima_sessao.md), que é o ponto de partida de cada sessão.
+Reescrito em 17/10/2026 e atualizado em 12/12/2026. É o painel de cima do projeto: o que já funciona, o que falta e onde está o detalhe de cada coisa. A visão do produto está em [README_documento_mestre.md](README_documento_mestre.md); o estado técnico do dia a dia, as decisões do dono e os testes manuais pendentes estão em [pendencias_proxima_sessao.md](pendencias_proxima_sessao.md), que é o ponto de partida de cada sessão.
 
-## 1. Situação geral (17/10/2026)
+## 1. Situação geral (12/12/2026)
 
 | Item | Situação |
 |---|---|
-| Código | `main` no GitHub (`kelcalegari/OmniLar`), com tudo das branches de decisões, notificações, login, painel administrativo e pendências |
-| Qualidade | `flutter analyze` sem erros nem warnings; 636 testes automatizados passando (só contra o modo demo, nenhum contra o Supabase); CI no GitHub Actions (`.github/workflows/ci.yml`) |
-| Banco | Supabase `rygxmpwzofgieodvhpcy`, migrations 0001 a 0084 aplicadas; Edge Functions `capture-read`, `assistant`, `import-read`, `nfce-read`, `notify` e `delete-account` |
-| Edge Functions | `capture-read`, `assistant`, `import-read`, `nfce-read` (com login) e `notify` (chamada pelo banco) |
-| Site | https://omnilar.web.app (Firebase Hosting, projeto `omnilar-ef002`), publicado em 17/10/2026 |
-| Android | APK de release gerado à mão (`flutter build apk --release`), ainda assinado com a chave de debug |
+| Código | `main` no GitHub (`kelcalegari/OmniLar`); cada mudança entra por PR |
+| Qualidade | `flutter analyze` sem erros nem warnings; mais de 190 arquivos de teste, todos contra o modo demo (nenhum contra o Supabase) |
+| Publicação | Automática: a cada push na `main`, `.github/workflows/ci.yml` publica a web (Firebase Hosting), o APK (Supabase Storage) e as migrations, depois de passar análise e testes |
+| Banco | Supabase `rygxmpwzofgieodvhpcy`, 128 migrations em `supabase/migrations`; Edge Functions `assistant`, `capture-read`, `delete-account`, `import-read`, `nfce-read` e `notify` |
+| Site | https://omnilar.web.app (projeto `omnilar-ef002`): vitrine com demonstração sem cadastro, Termos e Política públicos |
+| Android | APK de release assinado com a chave própria (segredos do GitHub), link fixo em https://omnilar.web.app/apk. O app não se atualiza sozinho: é preciso instalar o APK novo por cima |
 | iPhone | Sem App Store: o app é usado como site instalado na Tela de Início (PWA) |
 | Uso | Uma casa ("Nossa Casa"), duas contas; o dono testa com sessão real |
+
+### Novidades desde 17/10/2026
+
+- **Importação de fatura:** a prévia (fatura aberta) e a fatura fechada do mesmo cartão contam uma vez só, na importação e na "Fatura inteira" (PR #58).
+- **Empréstimos:** baixar as parcelas do ciclo de uma vez, pelo Caixa ou pelo aporte acima da meta, e estornar um pagamento lançado errado (0127 e 0128, PR #59). Empréstimos com o Caixa contam como quitados pelo dia do pagamento (0088 e 0089).
+- **Fôlego e Fechamento:** boleto da casa pago da conta de um morador não sai do Caixa e vale como aporte dele, inclusive na baixa dos empréstimos do ciclo (PR #60 e #61).
+- **Privacidade:** Termos de uso e Política de Privacidade com novo aceite a cada versão (`kLegalVersion`, tela `/termos/aceite`), aviso de armazenamento na web e Sentry sem o conteúdo das telas (PR #61 e #62). Os textos ainda não passaram por advogado.
+- **Vitrine e demonstração:** landing reescrita com o que o app faz hoje, links de Termos, Política e APK, prévia do link para redes sociais; faixa fixa "você está na demonstração" com roteiro do que testar; estorno funcionando também no modo demo.
 
 ## 2. O que já funciona
 
@@ -21,14 +29,15 @@ Reescrito em 17/10/2026. É o painel de cima do projeto: o que já funciona, o q
 - Caixa da Casa por ciclo, com dia de início configurável (inclusive 29 a 31 e troca a partir do próximo ciclo), três modelos de rateio (porcentagem, aportes fixos e por categoria) e categoria com dono.
 - Despesas compostas (sub-itens com responsável), contas recorrentes geradas no banco, contas a pagar com boleto (código guardado e copiado), compra no cartão dentro da fatura, pagamento da fatura pelo titular ou pelo Caixa.
 - Fechamento do ciclo atômico (Super Pix, memória de cálculo, retrato do fechamento, reabrir), sobra do Caixa, pagamento parcial e acordos com o Lar.
-- Empréstimos entre moradores (parcelas, pagamento parcial, perdão, renegociação, exclusão controlada) e caixinhas (meta com prazo, histórico, transferência, depósito e resgate ligados ao ciclo).
-- Importação de fatura e extrato (OFX, CSV, PDF e foto por IA), com conciliação, regras aprendidas, estorno, divisão de linha e desfazer.
+- Fôlego do Caixa (quanto a casa ainda tem para o ciclo), com boleto pago do bolso de um morador contado como aporte dele.
+- Empréstimos entre moradores (parcelas, pagamento parcial, perdão, renegociação, exclusão controlada, aceite, baixa das parcelas do ciclo e estorno de pagamento) e caixinhas (meta com prazo, histórico, transferência, depósito e resgate ligados ao ciclo).
+- Importação de fatura e extrato (OFX, CSV, PDF e foto por IA), com conciliação, regras aprendidas, estorno, divisão de linha e desfazer; prévia e fatura fechada contam uma vez.
 - Relatórios com prévia do fechamento, calendário de pagamentos, próximos ciclos, saldo do Caixa por dia e exportação em CSV e PDF.
 - Projetos compartilhados (viagens, reformas) com rateio próprio entre participantes.
 
 **Rotina**
 - Agenda (eventos, participantes necessários, respostas, séries com "repetir até"), tarefas e lista de compras compartilhadas, tudo em tempo real.
-- Fila offline para os lançamentos simples, marcar e excluir itens e tarefas.
+- Sem internet: cópia local para abrir o app e fila offline para os lançamentos simples, marcar e excluir itens e tarefas.
 
 **Captura e IA**
 - Escâner de nota (QR da NFC-e consultado na Sefaz; SC vai direto para a foto), boleto (código de barras e linha digitável conferidos) e foto lida por IA (Gemini), sempre com revisão antes de gravar.
@@ -54,9 +63,9 @@ Feito em 17/10/2026 e registrado em [plano_proximas_frentes.md](plano_proximas_f
 - **SMTP próprio** para os e-mails de confirmação e senha (o padrão do Supabase tem limite baixo) — ver [plano_autenticacao.md](plano_autenticacao.md).
 
 ### 3.3. Publicação
-- Chave de assinatura própria do Android e pacote `.aab` para a Google Play.
+- Pacote `.aab` para a Google Play (o APK já sai assinado com a chave própria).
 - Login com Google (configuração no Google Cloud e no Supabase, Fase 4 de `plano_autenticacao.md`).
-- Termos de uso e política de privacidade; domínio próprio (trocar o endereço obriga a reinstalar o site no iPhone e reativar as notificações).
+- Revisão dos Termos e da Política por advogado e pendências da LGPD (IA no plano pago, plano de incidentes, registro de operações, regras de cobrança do Premium); domínio próprio (trocar o endereço obriga a reinstalar o site no iPhone e reativar as notificações).
 
 ### 3.4. Evolução (sem data)
 - Leitura de boleto de condomínio com os itens (água, gás, fundo de reserva) já separados (precisa de um boleto real para testar).

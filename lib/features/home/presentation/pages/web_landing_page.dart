@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/app_download.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../core/widgets/omni_logo.dart';
 import '../../../../core/widgets/theme_toggle_button.dart';
@@ -35,11 +36,7 @@ class WebLandingPage extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.95) : Colors.white.withValues(alpha: 0.95),
-            border: Border(
-              bottom: BorderSide(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-              ),
-            ),
+            border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))),
           ),
           child: SafeArea(
             child: Center(
@@ -51,38 +48,27 @@ class WebLandingPage extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       // Logo e Nome
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const OmniLogo.icon(width: 34, height: 34),
-                          const SizedBox(width: 12),
-                          Text(
-                            'Omni Lar',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 22,
-                              letterSpacing: -0.6,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            ),
-                          ),
-                          if (!compact) const SizedBox(width: 10),
-                          if (!compact) Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: const Text(
-                              'WEB',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.primary,
-                                letterSpacing: 0.5,
+                      Flexible(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const OmniLogo.icon(width: 34, height: 34),
+                            SizedBox(width: compact ? 8 : 12),
+                            Flexible(
+                              child: Text(
+                                'Omni Lar',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: compact ? 18 : 22,
+                                  letterSpacing: -0.6,
+                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       // Ações Topo
                       Row(
@@ -96,18 +82,15 @@ class WebLandingPage extends StatelessWidget {
                               foregroundColor: isDark ? Colors.white : const Color(0xFF1E293B),
                               padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 16, vertical: 12),
                             ),
-                            child: const Text(
-                              'Entrar',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                            ),
+                            child: const Text('Entrar', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                           ),
                           SizedBox(width: compact ? 4 : 8),
                           FilledButton.icon(
                             onPressed: () => _startDemo(context),
                             icon: const Icon(Icons.flash_on_rounded, size: 16),
                             label: Text(
-                              compact ? 'Demo' : 'Testar Demo Online ⚡',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                              compact ? 'Demo' : 'Ver a demonstração',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                             ),
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.primary,
@@ -149,14 +132,13 @@ class WebLandingPage extends StatelessWidget {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.primary),
+                        Icon(Icons.group_rounded, size: 16, color: AppColors.primary),
                         SizedBox(width: 8),
-                        Text(
-                          'A nova forma de viver junto sem atrito financeiro',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
+                        Flexible(
+                          child: Text(
+                            'Para casais, repúblicas e famílias que dividem as contas',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 13),
                           ),
                         ),
                       ],
@@ -167,7 +149,7 @@ class WebLandingPage extends StatelessWidget {
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 860),
                     child: Text(
-                      'Gestão Financeira Familiar com Super Pix & Rateio Justo',
+                      'As contas da casa divididas de um jeito justo e acertadas com um Pix só',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontWeight: FontWeight.w900,
@@ -183,7 +165,7 @@ class WebLandingPage extends StatelessWidget {
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 720),
                     child: Text(
-                      'Elimine planilhas confusas e conversas desconfortáveis sobre dinheiro. O Omni Lar equilibra despesas compartilhadas, dívidas no cartão e metas da casa — liquidando tudo no fim do ciclo com apenas uma transferência Pix.',
+                      'O Omni Lar junta as despesas da casa, o que cada um passou no próprio cartão e o que um emprestou para o outro. No fim do ciclo, o Fechamento mostra quem paga quanto para quem, e cada um faz no máximo um Pix.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 17,
@@ -204,7 +186,7 @@ class WebLandingPage extends StatelessWidget {
                         onPressed: () => _startDemo(context),
                         icon: const Icon(Icons.flash_on_rounded, size: 20),
                         label: const Text(
-                          'Experimentar Demo em 1 Clique',
+                          'Ver a demonstração',
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                         style: FilledButton.styleFrom(
@@ -220,7 +202,7 @@ class WebLandingPage extends StatelessWidget {
                         onPressed: () => context.push('/login'),
                         icon: const Icon(Icons.login_rounded, size: 18),
                         label: const Text(
-                          'Acessar Minha Casa',
+                          'Entrar na minha casa',
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                         style: OutlinedButton.styleFrom(
@@ -235,6 +217,12 @@ class WebLandingPage extends StatelessWidget {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'A demonstração abre uma casa de exemplo, sem cadastro. Nada do que você mexer fica salvo.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  ),
                   const SizedBox(height: 56),
 
                   // 2. MOCKUP INTERATIVO DO PRODUTO (PREVIEW DO DASHBOARD)
@@ -244,10 +232,7 @@ class WebLandingPage extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF1E293B) : Colors.white,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                        width: 1.5,
-                      ),
+                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0), width: 1.5),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
@@ -256,14 +241,18 @@ class WebLandingPage extends StatelessWidget {
                         ),
                       ],
                     ),
-                    padding: const EdgeInsets.all(28),
+                    padding: EdgeInsets.all(compact ? 18 : 28),
                     child: Column(
                       children: [
                         // Barra Superior do Mockup
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          runSpacing: 10,
                           children: [
                             Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
                                   width: 12,
@@ -283,12 +272,16 @@ class WebLandingPage extends StatelessWidget {
                                   decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF10B981)),
                                 ),
                                 const SizedBox(width: 16),
-                                Text(
-                                  'Omni Lar • Demonstração Viva',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                Flexible(
+                                  child: Text(
+                                    'Omni Lar • Casa de exemplo',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                    ),
                                   ),
                                 ),
                               ],
@@ -305,7 +298,7 @@ class WebLandingPage extends StatelessWidget {
                                   Icon(Icons.circle, size: 8, color: Colors.green),
                                   SizedBox(width: 6),
                                   Text(
-                                    'Ciclo Ativo • Saldo Balanceado',
+                                    'Ciclo aberto',
                                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.green),
                                   ),
                                 ],
@@ -326,28 +319,31 @@ class WebLandingPage extends StatelessWidget {
                                 _buildMockupKPI(
                                   title: 'FÔLEGO DO CAIXA',
                                   value: 'R\$ 4.820,00',
-                                  subtitle: '78% da meta do mês',
+                                  subtitle: 'O que a casa ainda tem para o ciclo',
                                   color: AppColors.creditGreen,
                                   icon: Icons.savings_outlined,
                                   isDark: isDark,
+                                  expand: isWide,
                                 ),
                                 if (isWide) const SizedBox(width: 16) else const SizedBox(height: 12),
                                 _buildMockupKPI(
-                                  title: 'SUPER PIX DESTE CICLO',
+                                  title: 'ACERTO DO CICLO (SUPER PIX)',
                                   value: 'R\$ 425,50',
-                                  subtitle: 'Marina transfere para Carlos',
+                                  subtitle: 'Marina faz um Pix para Carlos',
                                   color: AppColors.primary,
                                   icon: Icons.flash_on_rounded,
                                   isDark: isDark,
+                                  expand: isWide,
                                 ),
                                 if (isWide) const SizedBox(width: 16) else const SizedBox(height: 12),
                                 _buildMockupKPI(
-                                  title: 'EMPRÉSTIMOS P2P',
-                                  value: 'R\$ 320,00',
-                                  subtitle: 'Fatura de Cartão Pessoal',
+                                  title: 'EMPRÉSTIMOS ENTRE VOCÊS',
+                                  value: 'R\$ 400,00',
+                                  subtitle: 'Passagem no cartão do Carlos',
                                   color: AppColors.accent,
                                   icon: Icons.handshake_outlined,
                                   isDark: isDark,
+                                  expand: isWide,
                                 ),
                               ],
                             );
@@ -358,107 +354,229 @@ class WebLandingPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 80),
 
-                  // 3. PILARES & FUNCIONALIDADES EM GRID BALANCEADA
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 600),
-                    child: Column(
-                      children: [
-                        Text(
-                          'Tudo o que sua casa precisa em um só lugar',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.8,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Projetado especificamente para casais, repúblicas e famílias que compartilham a vida e as contas.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 48),
-
+                  // 2.5 COMO FUNCIONA
+                  _buildSectionTitle(isDark: isDark, title: 'Como funciona', subtitle: 'Três passos, todo ciclo.'),
+                  const SizedBox(height: 32),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final isDesktop = constraints.maxWidth > 850;
+                      final width = isDesktop ? (constraints.maxWidth - 48) / 3 : double.infinity;
                       return Wrap(
                         spacing: 24,
                         runSpacing: 24,
                         alignment: WrapAlignment.center,
                         children: [
                           SizedBox(
-                            width: isDesktop ? (constraints.maxWidth - 48) / 3 : double.infinity,
+                            width: width,
+                            child: _buildStep(
+                              isDark: isDark,
+                              number: '1',
+                              title: 'Lance os gastos',
+                              desc:
+                                  'Digite, fotografe a nota, leia o boleto ou importe a fatura do cartão. O app sugere o que é da casa e o que é de cada um.',
+                            ),
+                          ),
+                          SizedBox(
+                            width: width,
+                            child: _buildStep(
+                              isDark: isDark,
+                              number: '2',
+                              title: 'O app divide',
+                              desc:
+                                  'Pelas regras que vocês escolheram: porcentagem, valor fixo de cada um ou por categoria. Item pessoal numa compra da casa vai para quem é dono dele.',
+                            ),
+                          ),
+                          SizedBox(
+                            width: width,
+                            child: _buildStep(
+                              isDark: isDark,
+                              number: '3',
+                              title: 'Fechem o ciclo',
+                              desc:
+                                  'O Fechamento cruza o Caixa da Casa, as despesas e os empréstimos entre vocês e mostra a conta de cada um, com a memória do cálculo.',
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 80),
+
+                  // 3. FUNCIONALIDADES
+                  _buildSectionTitle(
+                    isDark: isDark,
+                    title: 'O que tem no app',
+                    subtitle:
+                        'Feito para quem mora junto e quer dividir as contas sem planilha e sem conversa desconfortável.',
+                  ),
+                  const SizedBox(height: 48),
+
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isDesktop = constraints.maxWidth > 850;
+                      final width = isDesktop ? (constraints.maxWidth - 48) / 3 : double.infinity;
+                      return Wrap(
+                        spacing: 24,
+                        runSpacing: 24,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: width,
                             child: _buildFeatureCard(
                               theme,
                               isDark: isDark,
                               icon: Icons.flash_on_rounded,
                               iconColor: AppColors.primary,
-                              title: 'Super Pix',
-                              desc: 'O motor compensa todas as despesas da casa, compras no cartão e empréstimos mútuos. Todos acertam o mês inteiro com uma única transferência Pix.',
+                              title: 'Fechamento com um Pix só',
+                              desc:
+                                  'No fim do ciclo, o app compensa as despesas da casa, as compras no cartão de cada um e os empréstimos entre vocês. Cada morador faz no máximo uma transferência, o Super Pix.',
                             ),
                           ),
                           SizedBox(
-                            width: isDesktop ? (constraints.maxWidth - 48) / 3 : double.infinity,
+                            width: width,
                             child: _buildFeatureCard(
                               theme,
                               isDark: isDark,
                               icon: Icons.balance_rounded,
                               iconColor: AppColors.accent,
-                              title: 'Rateio Justo & Balde Comum',
-                              desc: 'Escolha divisão proporcional aos rendimentos, cota igualitária ou aportes fixos no balde com proteção total da reserva de emergência da casa.',
+                              title: 'Rateio do jeito de vocês',
+                              desc:
+                                  'Divisão por porcentagem, por valor fixo de cada um ou por categoria. Categorias podem ter dono, e uma compra pode ter itens da casa e itens pessoais.',
                             ),
                           ),
                           SizedBox(
-                            width: isDesktop ? (constraints.maxWidth - 48) / 3 : double.infinity,
+                            width: width,
                             child: _buildFeatureCard(
                               theme,
                               isDark: isDark,
-                              icon: Icons.handshake_rounded,
+                              icon: Icons.savings_outlined,
                               iconColor: AppColors.creditGreen,
-                              title: 'Empréstimos P2P sem Conflito',
-                              desc: 'Passou a compra pessoal no cartão do parceiro? O Omni Lar cria a dívida com parcelas, juros, amortização livre ou pagamento direto na caixinha.',
+                              title: 'Caixa da Casa e Fôlego',
+                              desc:
+                                  'Veja quanto a casa tem para o resto do ciclo. Boleto da casa pago da conta de um morador conta como aporte dele, sem sair do Caixa duas vezes.',
                             ),
                           ),
                           SizedBox(
-                            width: isDesktop ? (constraints.maxWidth - 48) / 3 : double.infinity,
-                            child: _buildFeatureCard(
-                              theme,
-                              isDark: isDark,
-                              icon: Icons.call_split_rounded,
-                              iconColor: Colors.deepPurple,
-                              title: 'Segmentação de Boletos',
-                              desc: 'Boletos com condomínio, água, gás e fundo de obras? Desmembre cada linha atribuindo responsáveis e donos diferentes sem criar lançamentos duplicados.',
-                            ),
-                          ),
-                          SizedBox(
-                            width: isDesktop ? (constraints.maxWidth - 48) / 3 : double.infinity,
+                            width: width,
                             child: _buildFeatureCard(
                               theme,
                               isDark: isDark,
                               icon: Icons.file_upload_outlined,
                               iconColor: Colors.teal,
-                              title: 'Importação OFX & CSV',
-                              desc: 'Importe faturas e extratos bancários instantaneamente. O app detecta os gastos da casa e sugere quem deve o quê antes de confirmar.',
+                              title: 'Importação de fatura e extrato',
+                              desc:
+                                  'Arquivo OFX, CSV, PDF ou foto. A prévia e a fatura fechada contam uma vez só, o app aprende suas regras e nada é gravado antes de você revisar.',
                             ),
                           ),
                           SizedBox(
-                            width: isDesktop ? (constraints.maxWidth - 48) / 3 : double.infinity,
+                            width: width,
+                            child: _buildFeatureCard(
+                              theme,
+                              isDark: isDark,
+                              icon: Icons.handshake_rounded,
+                              iconColor: AppColors.debtRed,
+                              title: 'Empréstimos entre moradores',
+                              desc:
+                                  'Parcelas, pagamento parcial, perdão e renegociação, com aceite de quem deve. As parcelas do ciclo podem ser baixadas no fechamento, e um pagamento lançado errado pode ser estornado.',
+                            ),
+                          ),
+                          SizedBox(
+                            width: width,
+                            child: _buildFeatureCard(
+                              theme,
+                              isDark: isDark,
+                              icon: Icons.qr_code_scanner_rounded,
+                              iconColor: Colors.deepPurple,
+                              title: 'Nota, boleto e foto',
+                              desc:
+                                  'Leia o QR Code da nota fiscal, o código do boleto ou uma foto do recibo. A leitura vira uma sugestão, e você confere antes de salvar.',
+                            ),
+                          ),
+                          SizedBox(
+                            width: width,
+                            child: _buildFeatureCard(
+                              theme,
+                              isDark: isDark,
+                              icon: Icons.flag_rounded,
+                              iconColor: Colors.orange,
+                              title: 'Caixinhas e projetos',
+                              desc:
+                                  'Metas com prazo para guardar dinheiro juntos, e projetos como viagens e reformas com rateio próprio entre quem participa.',
+                            ),
+                          ),
+                          SizedBox(
+                            width: width,
+                            child: _buildFeatureCard(
+                              theme,
+                              isDark: isDark,
+                              icon: Icons.checklist_rounded,
+                              iconColor: Colors.blueGrey,
+                              title: 'Rotina da casa',
+                              desc:
+                                  'Agenda com confirmação de presença, tarefas e lista de compras, atualizadas na hora para todos.',
+                            ),
+                          ),
+                          SizedBox(
+                            width: width,
                             child: _buildFeatureCard(
                               theme,
                               isDark: isDark,
                               icon: Icons.wifi_off_rounded,
-                              iconColor: Colors.orange,
-                              title: 'Offline-First com Criptografia',
-                              desc: 'Funcione perfeitamente mesmo sem internet. Suas despesas são salvas em cofre seguro de hardware e sincronizam assim que houver rede.',
+                              iconColor: Colors.brown,
+                              title: 'Internet instável não trava',
+                              desc:
+                                  'Sem rede, o app mostra a última cópia salva no aparelho, e os lançamentos simples entram numa fila e são enviados quando a conexão volta.',
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 80),
+
+                  // 3.5 NO CELULAR
+                  _buildSectionTitle(
+                    isDark: isDark,
+                    title: 'Use no celular',
+                    subtitle: 'O mesmo app no Android e no iPhone, com os dados sincronizados.',
+                  ),
+                  const SizedBox(height: 32),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isDesktop = constraints.maxWidth > 700;
+                      final width = isDesktop ? (constraints.maxWidth - 24) / 2 : double.infinity;
+                      return Wrap(
+                        spacing: 24,
+                        runSpacing: 24,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: width,
+                            child: _buildFeatureCard(
+                              theme,
+                              isDark: isDark,
+                              icon: Icons.android_rounded,
+                              iconColor: AppColors.creditGreen,
+                              title: 'Android',
+                              desc:
+                                  'Baixe o instalador (APK) e abra no celular. Talvez o Android peça para permitir a instalação deste arquivo.',
+                              action: OutlinedButton.icon(
+                                onPressed: AppDownloadConfig.downloadApk,
+                                icon: const Icon(Icons.download_rounded, size: 18),
+                                label: const Text('Baixar para Android'),
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: width,
+                            child: _buildFeatureCard(
+                              theme,
+                              isDark: isDark,
+                              icon: Icons.phone_iphone_rounded,
+                              iconColor: AppColors.accent,
+                              title: 'iPhone',
+                              desc:
+                                  'Abra este site no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". O Omni Lar passa a abrir como um app.',
                             ),
                           ),
                         ],
@@ -474,10 +592,7 @@ class WebLandingPage extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 48),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [
-                          AppColors.primary,
-                          AppColors.primary.withValues(alpha: 0.8),
-                        ],
+                        colors: [AppColors.primary, AppColors.primary.withValues(alpha: 0.8)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -493,7 +608,7 @@ class WebLandingPage extends StatelessWidget {
                     child: Column(
                       children: [
                         const Text(
-                          'Pronto para transformar as finanças da sua casa?',
+                          'Veja como fica numa casa de verdade',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 32,
@@ -506,7 +621,7 @@ class WebLandingPage extends StatelessWidget {
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 640),
                           child: const Text(
-                            'Experimente o modo de demonstração agora mesmo direto no seu navegador, sem precisar preencher formulários.',
+                            'A demonstração abre a casa do Carlos e da Marina, com um ciclo inteiro de exemplo. Não precisa de cadastro.',
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 16, color: Colors.white70, height: 1.5),
                           ),
@@ -522,7 +637,7 @@ class WebLandingPage extends StatelessWidget {
                             elevation: 0,
                           ),
                           child: const Text(
-                            'Iniciar Demonstração Gratuita ⚡',
+                            'Abrir a demonstração',
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                           ),
                         ),
@@ -536,15 +651,19 @@ class WebLandingPage extends StatelessWidget {
                   const SizedBox(height: 28),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 40),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 24,
+                      runSpacing: 12,
                       children: [
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             const OmniLogo.icon(width: 22, height: 22),
                             const SizedBox(width: 8),
                             Text(
-                              'Omni Lar',
+                              '© 2026 Omni Lar',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14,
@@ -553,12 +672,13 @@ class WebLandingPage extends StatelessWidget {
                             ),
                           ],
                         ),
-                        Text(
-                          '© 2026 Omni Lar • Construído para harmonia e paz financeira.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDark ? Colors.grey[500] : Colors.grey[600],
-                          ),
+                        Wrap(
+                          spacing: 4,
+                          children: [
+                            _footerLink(isDark, 'Termos de uso', () => context.push('/termos')),
+                            _footerLink(isDark, 'Política de privacidade', () => context.push('/privacidade')),
+                            _footerLink(isDark, 'Baixar para Android', AppDownloadConfig.downloadApk),
+                          ],
                         ),
                       ],
                     ),
@@ -579,67 +699,130 @@ class WebLandingPage extends StatelessWidget {
     required Color color,
     required IconData icon,
     required bool isDark,
+    bool expand = true,
   }) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+    final card = Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: color, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                    color: Colors.grey,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 11, color: isDark ? Colors.grey[400] : Colors.grey[600]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return expand ? Expanded(child: card) : card;
+  }
+
+  Widget _buildSectionTitle({required bool isDark, required String title, required String subtitle}) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 640),
+      child: Column(
+        children: [
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.8,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 16, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStep({required bool isDark, required String number, required String title, required String desc}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: 20,
+          backgroundColor: AppColors.primary,
+          child: Text(
+            number,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
           ),
         ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: color, size: 22),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                      color: Colors.grey,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    value,
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w900,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isDark ? Colors.grey[400] : Colors.grey[600],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ],
+        const SizedBox(height: 14),
+        Text(
+          title,
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 19,
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
+          ),
         ),
+        const SizedBox(height: 8),
+        Text(
+          desc,
+          style: TextStyle(
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            fontSize: 14,
+            height: 1.55,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _footerLink(bool isDark, String label, VoidCallback onTap) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: isDark ? Colors.grey[400] : Colors.grey[700],
+        textStyle: const TextStyle(fontSize: 13),
       ),
+      child: Text(label),
     );
   }
 
@@ -650,16 +833,14 @@ class WebLandingPage extends StatelessWidget {
     required Color iconColor,
     required String title,
     required String desc,
+    Widget? action,
   }) {
     return Container(
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-          width: 1.2,
-        ),
+        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0), width: 1.2),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
@@ -698,6 +879,7 @@ class WebLandingPage extends StatelessWidget {
               height: 1.55,
             ),
           ),
+          if (action != null) ...[const SizedBox(height: 16), action],
         ],
       ),
     );

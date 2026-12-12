@@ -1,3 +1,4 @@
+import '../../../../core/errors/failures.dart';
 import '../../../../core/domain/value_objects/financial_cycle.dart';
 import '../../domain/services/cycle_loan_settlement.dart';
 import 'package:clock/clock.dart';
@@ -12,6 +13,11 @@ import 'p2p_datasource.dart';
 class MockP2PDataSource implements P2PDataSource {
   final List<P2PLoan> _loans = [];
   final Map<String, List<P2PPaymentRecord>> _paymentsByLoan = {};
+
+  /// Como payment_allocations no banco: o que cada pagamento abateu em cada
+  /// parcela, e a Caixinha que recebeu o dinheiro (para o estorno desfazer).
+  final Map<String, List<_Allocation>> _allocationsByPayment = {};
+  int _nextPaymentId = 1;
 
   MockP2PDataSource() {
     final now = clock.now();
@@ -153,25 +159,41 @@ class MockP2PDataSource implements P2PDataSource {
   Future<void> Function(String vaultId, String memberId, Money amount, String description)?
       withdrawFromVault;
 
-  Future<void> _routeHouseLoanPayment(P2PLoan loan, Money amount, String? chosenVaultId) async {
-    if (!loan.isHouseLender) return;
+  /// Devolve a Caixinha que recebeu o pagamento (null quando não foi para nenhuma).
+  Future<String?> _routeHouseLoanPayment(P2PLoan loan, Money amount, String? chosenVaultId) async {
+    if (!loan.isHouseLender) return null;
     final target = loan.repayToVaultId ?? chosenVaultId;
-    if (target == null) return;
-    await depositToVault?.call(
+    if (target == null || depositToVault == null) return null;
+    await depositToVault!(
       target,
       loan.borrowerMemberId,
       amount,
       'Pagamento de acordo com o Lar: ${loan.title}',
     );
+    return target;
   }
 
   @override
-  Future<void> payInstallment(String installmentId, Money amount, {String? vaultId}) async {
+  Future<void> payInstallment(String installmentId, Money amount, {String? vaultId}) =>
+      _pay(installmentId, amount, vaultId: vaultId);
+
+  /// Parcela quitada pelo Fechamento do Ciclo: como no banco, esse pagamento
+  /// só sai reabrindo o ciclo, então não aparece como estornável.
+  Future<void> payInstallmentFromClosing(String installmentId, Money amount) =>
+      _pay(installmentId, amount, notes: 'Fechamento do ciclo');
+
+  Future<void> _pay(
+    String installmentId,
+    Money amount, {
+    String? vaultId,
+    String? notes,
+    bool fromContribution = false,
+  }) async {
     for (int i = 0; i < _loans.length; i++) {
       final loan = _loans[i];
       final instIndex = loan.installments.indexWhere((inst) => inst.id == installmentId);
       if (instIndex != -1) {
-        await _routeHouseLoanPayment(loan, amount, vaultId);
+        final routedVault = await _routeHouseLoanPayment(loan, amount, vaultId);
         final currentInst = loan.installments[instIndex];
         final newPaidAmount = currentInst.paidAmount + amount;
         final updatedInst = currentInst.copyWith(
@@ -182,9 +204,20 @@ class MockP2PDataSource implements P2PDataSource {
         final updatedInstallments = List<P2PInstallment>.from(loan.installments);
         updatedInstallments[instIndex] = updatedInst;
 
-        _paymentsByLoan
-            .putIfAbsent(loan.id, () => [])
-            .insert(0, P2PPaymentRecord(amount: amount, paidAt: clock.now()));
+        final paymentId = 'demo_payment_${_nextPaymentId++}';
+        _allocationsByPayment[paymentId] = [
+          _Allocation(loanId: loan.id, installmentId: installmentId, amount: amount, vaultId: routedVault),
+        ];
+        _paymentsByLoan.putIfAbsent(loan.id, () => []).insert(
+              0,
+              P2PPaymentRecord(
+                amount: amount,
+                paidAt: clock.now(),
+                paymentId: paymentId,
+                notes: notes,
+                fromContribution: fromContribution,
+              ),
+            );
 
         final isAllPaid = updatedInstallments
             .every((inst) => inst.isFullyPaid || inst.isCancelled || inst.isForgiven);
@@ -305,13 +338,83 @@ class MockP2PDataSource implements P2PDataSource {
   @override
   Future<void> settleCycleLoans(FinancialCycle cycle, List<CycleLoanItem> items, CycleLoanSource source) async {
     for (final item in items) {
-      await payInstallment(item.installment.id, item.amount);
+      await _pay(
+        item.installment.id,
+        item.amount,
+        notes: 'Baixa do ciclo',
+        fromContribution: source == CycleLoanSource.contribution,
+      );
     }
   }
 
+  /// Mesmas regras de reverse_p2p_payment (0128), menos a do ciclo fechado:
+  /// a parcela volta a ficar em aberto, o empréstimo quitado volta a ficar
+  /// ativo, o que foi para uma Caixinha sai dela e o registro fica no
+  /// histórico marcado como estornado.
   @override
   Future<void> reversePayment(String paymentId) async {
-    throw UnsupportedError('Estorno não disponível no modo demonstração.');
+    final allocations = _allocationsByPayment[paymentId];
+    if (allocations == null) throw ServerFailure('Pagamento de empréstimo não encontrado.');
+
+    final loanId = allocations.first.loanId;
+    final records = _paymentsByLoan[loanId] ?? [];
+    final recordIndex = records.indexWhere((r) => r.paymentId == paymentId);
+    if (recordIndex == -1) throw ServerFailure('Pagamento de empréstimo não encontrado.');
+    final record = records[recordIndex];
+    if (record.reversed) throw ServerFailure('Este pagamento já foi estornado.');
+    if (record.isFromCycleClosing) {
+      throw ServerFailure('Pagamento do Fechamento do Ciclo não é estornado aqui: reabra o ciclo.');
+    }
+
+    final loanIndex = _loans.indexWhere((l) => l.id == loanId);
+    if (loanIndex == -1) throw ServerFailure('Empréstimo não encontrado.');
+    var loan = _loans[loanIndex];
+    final installments = List<P2PInstallment>.from(loan.installments);
+
+    for (final allocation in allocations) {
+      final i = installments.indexWhere((inst) => inst.id == allocation.installmentId);
+      if (i == -1) continue;
+      final inst = installments[i];
+      if (inst.isCancelled || inst.isForgiven) {
+        throw ServerFailure(
+          'A parcela de "${loan.title}" mudou depois do pagamento (renegociada ou perdoada) e não pode ser estornada.',
+        );
+      }
+      final left = inst.paidAmount.cents - allocation.amount.cents;
+      installments[i] = P2PInstallment(
+        id: inst.id,
+        loanId: inst.loanId,
+        number: inst.number,
+        totalCount: inst.totalCount,
+        amount: inst.amount,
+        dueDate: inst.dueDate,
+        paidAmount: Money(left > 0 ? left : 0),
+        paidAt: left > 0 ? inst.paidAt : null,
+      );
+      if (allocation.vaultId != null) {
+        await withdrawFromVault?.call(
+          allocation.vaultId!,
+          loan.borrowerMemberId,
+          allocation.amount,
+          'Estorno de pagamento: ${loan.title}',
+        );
+      }
+    }
+
+    loan = loan.copyWith(
+      installments: installments,
+      status: loan.status == LoanStatus.paid ? LoanStatus.active : loan.status,
+    );
+    _loans[loanIndex] = loan;
+
+    records[recordIndex] = P2PPaymentRecord(
+      amount: record.amount,
+      paidAt: record.paidAt,
+      paymentId: record.paymentId,
+      notes: record.notes,
+      reversed: true,
+      fromContribution: record.fromContribution,
+    );
   }
 
   @override
@@ -338,4 +441,18 @@ class MockP2PDataSource implements P2PDataSource {
       _loans[index] = _loans[index].copyWith(settleInCycle: settleInCycle);
     }
   }
+}
+
+class _Allocation {
+  final String loanId;
+  final String installmentId;
+  final Money amount;
+  final String? vaultId;
+
+  const _Allocation({
+    required this.loanId,
+    required this.installmentId,
+    required this.amount,
+    this.vaultId,
+  });
 }
