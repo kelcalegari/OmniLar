@@ -429,5 +429,17 @@ void main() {
       expect(excess['a'], const Money(5000));
       expect(excess['b'], const Money.zero());
     });
-  });
+  
+    test('Fechamento só registra o aporte que falta depois dos boletos', () {
+      // Depois de baixar os empréstimos pelo aporte, sobra 425,83 de aporte livre
+      final cris = balance('cris', due: 134250, paid: 42583, outOfPocket: 92657);
+      expect(cris.pendingContribution, const Money(91667));
+      expect(cris.contributionMissingAfterOutOfPocket, const Money.zero());
+      expect(cris.netBalance, const Money(990));
+      expect(
+        balance('bia', due: 100000, paid: 60000, outOfPocket: 10000).contributionMissingAfterOutOfPocket,
+        const Money(30000),
+      );
+    });
+});
 }

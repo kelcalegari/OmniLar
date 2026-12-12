@@ -37,6 +37,14 @@ class MemberNetBalance {
     return diff > 0 ? Money(diff) : const Money.zero();
   }
 
+  /// Aporte que ainda falta entrar no Caixa: o devido menos o aporte e as
+  /// contas da casa que ele pagou do bolso (o boleto já vale como aporte). É
+  /// o aporte que o fechamento registra para ele.
+  Money get contributionMissingAfterOutOfPocket {
+    final diff = contributionDue.cents - contributionPaid.cents - outOfPocketExpenses.cents;
+    return diff > 0 ? Money(diff) : const Money.zero();
+  }
+
   /// Saldo líquido do membro para o fechamento:
   /// Positivo (+) = Credor líquido (tem a receber)
   /// Negativo (-) = Devedor líquido (tem a pagar)
