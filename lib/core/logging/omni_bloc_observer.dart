@@ -3,8 +3,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 /// Observador global de Cubits e Blocs para capturar exceções não tratadas
-/// e transições de estado para erro, encaminhando-as ao Sentry com contexto do estado atual.
+/// e transições de estado para erro, encaminhando-as ao Sentry.
+///
+/// Privacidade: o Sentry fica fora do Brasil, então nunca mandamos o conteúdo
+/// do estado (o `toString()` de um estado Equatable traz despesas, valores e
+/// nomes). Vai só o tipo do estado e a mensagem de erro.
 class OmniBlocObserver extends BlocObserver {
+  /// O que vai ao Sentry para descrever um estado: só o nome do tipo.
+  static String describeState(Object? state) => state.runtimeType.toString();
+
   BlocBase? _lastErrorBloc;
   DateTime? _lastErrorTime;
 
@@ -19,9 +26,7 @@ class OmniBlocObserver extends BlocObserver {
       stackTrace: stackTrace,
       withScope: (scope) {
         scope.setTag('bloc', bloc.runtimeType.toString());
-        scope.setContexts('bloc_state', {
-          'state': bloc.state.toString(),
-        });
+        scope.setContexts('bloc_state', {'state_type': describeState(bloc.state)});
       },
     );
   }
@@ -32,24 +37,21 @@ class OmniBlocObserver extends BlocObserver {
 
     final next = change.nextState;
     final typeName = next.runtimeType.toString();
-    final isErrorState = typeName.endsWith('Error') ||
-        typeName.endsWith('Failure') ||
-        typeName.endsWith('Exception');
+    final isErrorState = typeName.endsWith('Error') || typeName.endsWith('Failure') || typeName.endsWith('Exception');
 
     if (!isErrorState) return;
 
     // Se já foi reportado via onError nos últimos 1.5s pelo mesmo bloc,
     // não duplica o alerta no Sentry, apenas adiciona breadcrumb.
     final now = clock.now();
-    final recentlyReported = _lastErrorBloc == bloc &&
-        _lastErrorTime != null &&
-        now.difference(_lastErrorTime!).inMilliseconds < 1500;
+    final recentlyReported =
+        _lastErrorBloc == bloc && _lastErrorTime != null && now.difference(_lastErrorTime!).inMilliseconds < 1500;
 
     if (recentlyReported) {
       Sentry.addBreadcrumb(
         Breadcrumb(
           category: 'bloc.state',
-          message: '${bloc.runtimeType} mudou para estado de erro: $next',
+          message: '${bloc.runtimeType} mudou para estado de erro: ${describeState(next)}',
           level: SentryLevel.info,
         ),
       );
@@ -66,7 +68,7 @@ class OmniBlocObserver extends BlocObserver {
 
     final alertMessage = message != null && message.isNotEmpty
         ? '[${bloc.runtimeType}] $message'
-        : '[${bloc.runtimeType}] Transição para estado de erro: $next';
+        : '[${bloc.runtimeType}] Transição para estado de erro: ${describeState(next)}';
 
     Sentry.captureMessage(
       alertMessage,
@@ -75,8 +77,8 @@ class OmniBlocObserver extends BlocObserver {
         scope.setTag('bloc', bloc.runtimeType.toString());
         scope.setTag('state_type', typeName);
         scope.setContexts('bloc_transition', {
-          'previous_state': change.currentState.toString(),
-          'next_state': change.nextState.toString(),
+          'previous_state_type': describeState(change.currentState),
+          'next_state_type': describeState(change.nextState),
           if (message != null) 'error_message': message,
         });
       },

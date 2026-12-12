@@ -1,15 +1,15 @@
 /// Termos de uso e política de privacidade (decisão 13 de plano_proximas_frentes.md).
 ///
-/// Redigidos a partir de como o app funciona em 17/10/2026; precisam de revisão
+/// Redigidos a partir de como o app funciona em 17/10/2026 (revisados em 12/12/2026); precisam de revisão
 /// jurídica antes da abertura ao público. Mudou o texto de forma relevante?
 /// Troque [kLegalVersion]: quem já aceitou a versão anterior aceita de novo.
 library;
 
 /// Versão vigente dos dois textos (data da redação).
-const kLegalVersion = '2026-10-17';
+const kLegalVersion = '2026-12-12';
 
 /// Data da versão, por extenso, para mostrar nas páginas.
-const kLegalVersionLabel = '17 de outubro de 2026';
+const kLegalVersionLabel = '12 de dezembro de 2026';
 
 /// Quem responde pelo app e pelos dados. Sem CNPJ por enquanto: a pessoa física
 /// do dono. Ao abrir o CNPJ, troque aqui (os dois textos usam estes valores).
@@ -33,7 +33,8 @@ class LegalDocument {
 
 const termsOfUse = LegalDocument(
   title: 'Termos de uso',
-  intro: 'Estes termos explicam as regras para usar o Omni Lar. Ao criar a conta ou continuar usando o app, '
+  intro:
+      'Estes termos explicam as regras para usar o Omni Lar. Ao criar a conta ou continuar usando o app, '
       'você concorda com eles e com a Política de privacidade.',
   sections: [
     LegalSection('1. O que é o Omni Lar', [
@@ -78,6 +79,9 @@ const termsOfUse = LegalDocument(
     LegalSection('7. Uso adequado', [
       'Não é permitido usar o app para fins ilegais, tentar acessar dados de outras casas ou contas, '
           'interferir no funcionamento do serviço ou cadastrar informações de terceiros sem autorização.',
+      'Ao lançar dados de pessoas que não usam o app (por exemplo, quem fez um repasse para a casa ou uma chave Pix '
+          'de fora), cadastre só o necessário para as contas da casa. Você é responsável por ter um motivo legítimo '
+          'para registrar esses dados.',
     ]),
     LegalSection('8. Disponibilidade', [
       'O app está em desenvolvimento e pode ter interrupções, erros ou mudanças. Fazemos o possível para '
@@ -104,7 +108,8 @@ const termsOfUse = LegalDocument(
 
 const privacyPolicy = LegalDocument(
   title: 'Política de privacidade',
-  intro: 'Esta política explica quais dados o Omni Lar usa, para quê, com quem são compartilhados e como '
+  intro:
+      'Esta política explica quais dados o Omni Lar usa, para quê, com quem são compartilhados e como '
       'você exerce os seus direitos, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).',
   sections: [
     LegalSection('1. Quem cuida dos seus dados', [
@@ -113,7 +118,8 @@ const privacyPolicy = LegalDocument(
     ]),
     LegalSection('2. Quais dados usamos', [
       'Cadastro: nome, e-mail e senha (a senha fica só no serviço de autenticação, cifrada, e nunca é vista por nós). '
-          'Opcionais: telefone, foto e chave Pix.',
+          'Opcionais: telefone, foto e chave Pix. Se você entrar com o Google, recebemos da sua conta Google o nome, '
+          'o e-mail e a foto do perfil; não temos acesso à sua senha do Google nem a outros dados da conta.',
       'Dados da casa: moradores, convites, despesas e seus itens, divisões, aportes, empréstimos entre moradores, '
           'caixinhas, fechamentos, linhas de faturas e extratos importados, compras, tarefas, agenda e projetos.',
       'Documentos e comprovantes: fotos e arquivos de notas, boletos, faturas e extratos. '
@@ -122,12 +128,19 @@ const privacyPolicy = LegalDocument(
           'e por até 30 dias após o seu fechamento e quitação para conferência entre os moradores, sendo excluídos definitivamente do armazenamento após esse prazo.',
       'Uso e segurança: contagem de leituras por IA, registro de alterações financeiras da casa (auditoria), '
           'aparelhos cadastrados para notificações e situação da conta (análise, plano).',
+      'Relatórios de erro: quando o app falha, enviamos um relatório técnico com o tipo do erro, o ponto do código, '
+          'o modelo do aparelho ou navegador e um identificador interno da conta e da casa. Ele não inclui o seu nome, '
+          'o seu e-mail nem o conteúdo das telas.',
+      'Dados de quem não usa o app: os moradores podem lançar nomes, valores e chaves Pix de pessoas de fora da casa, '
+          'quando isso faz parte das contas (por exemplo, um repasse recebido). Esses dados seguem as mesmas regras '
+          'desta política, e a pessoa pode pedir correção ou exclusão pelo e-mail de contato.',
     ]),
     LegalSection('3. Para que usamos e com que base', [
       'Para prestar o serviço que você pediu: guardar e calcular as contas da casa, enviar avisos, '
           'permitir convites e o fechamento do ciclo (execução de contrato).',
       'Para ler documentos com inteligência artificial, com o seu consentimento, pedido antes da primeira leitura.',
-      'Para segurança, prevenção de abuso e auditoria das alterações financeiras (legítimo interesse).',
+      'Para segurança, prevenção de abuso, auditoria das alterações financeiras e correção de erros do app '
+          '(legítimo interesse).',
       'Para cumprir obrigações legais, quando houver.',
       'Não vendemos dados e não os usamos para publicidade.',
     ]),
@@ -136,11 +149,19 @@ const privacyPolicy = LegalDocument(
       'Supabase: banco de dados e autenticação, com os dados guardados no Brasil (São Paulo).',
       'Google: a leitura por IA (Gemini), as notificações no celular (Firebase Cloud Messaging) e a hospedagem do site '
           '(Firebase Hosting). Esses serviços podem processar dados fora do Brasil.',
+      'Sentry (Functional Software, Inc.): recebe os relatórios de erro descritos acima, guardados nos Estados Unidos.',
       'Secretarias da Fazenda estaduais: ao ler o QR Code de uma nota fiscal, o endereço da consulta pública da nota '
           'é acessado pelo nosso servidor.',
       'A administração do Omni Lar vê dados da conta e números de uso, nunca os valores das casas.',
     ]),
-    LegalSection('5. Leitura por inteligência artificial', [
+    LegalSection('5. Dados fora do Brasil', [
+      'O banco de dados fica no Brasil. Alguns fornecedores ficam em outros países: o Google (leitura por IA, '
+          'notificações, hospedagem do site e login com Google) e o Sentry (relatórios de erro), principalmente nos '
+          'Estados Unidos.',
+      'Essas transferências são necessárias para prestar o serviço e seguem as garantias contratuais de proteção de '
+          'dados oferecidas por esses fornecedores, nos termos dos artigos 33 a 36 da LGPD.',
+    ]),
+    LegalSection('6. Leitura por inteligência artificial', [
       'Fotos e arquivos enviados para leitura vão para a API Gemini, do Google. Em textos enviados, CPF e número de '
           'cartão são mascarados antes; fotos e PDFs vão inteiros.',
       'Enquanto o app estiver em fase de testes, a leitura usa o plano gratuito da API, em que o Google pode usar o '
@@ -149,35 +170,40 @@ const privacyPolicy = LegalDocument(
       'Se você cadastrar a sua própria chave da API do Google, a leitura usa a sua conta Google, com as condições dela.',
       'Você pode retirar o consentimento em Ajustes; sem ele, o app não envia documentos para a IA.',
     ]),
-    LegalSection('6. Dados guardados no seu aparelho', [
+    LegalSection('7. Dados guardados no seu aparelho e cookies', [
       'Para abrir sem internet, o app guarda no aparelho, cifrada, uma cópia do que você viu com conexão. '
           'Também guarda as alterações feitas sem internet até enviá-las e o rascunho de uma importação em andamento. '
-          'Sair da conta apaga a cópia e a fila. O site usa o armazenamento do navegador para a sessão e essa cópia; '
-          'não usa cookies de publicidade nem de rastreamento.',
+          'Sair da conta apaga a cópia e a fila.',
+      'No site, isso fica no armazenamento do navegador (localStorage e IndexedDB), junto com: a sessão de login, '
+          'as suas preferências (como o modelo de colunas de importação e, se você cadastrar, a sua chave da API do Google, cifrada), o registro de que você viu o aviso de armazenamento e, se você ativar '
+          'as notificações, os dados do Firebase para entregá-las. Tudo isso é necessário para o site funcionar.',
+      'O site não usa cookies de publicidade, de análise nem de rastreamento. Ao abrir, ele carrega partes do motor '
+          'gráfico e fontes de servidores do Google, que recebem o endereço IP como em qualquer acesso. '
+          'Ao entrar com o Google, a página de login é do próprio Google, com as regras dele.',
+      'Você pode apagar esses dados nas configurações do navegador; aí será preciso entrar de novo.',
     ]),
-    LegalSection('7. Por quanto tempo guardamos', [
+    LegalSection('8. Por quanto tempo guardamos', [
       'Enquanto a sua conta existir. Ao excluir a conta, os seus dados pessoais são apagados; o que você lançou numa '
           'casa com outros moradores fica no histórico deles, sem o seu nome (aparece como "Ex-morador"), porque faz '
           'parte das contas da casa. Se você era o único morador, a casa é apagada junto.',
       'Comprovantes e notas fiscais anexadas seguem a política de retenção por ciclo financeiro: ficam disponíveis '
           'durante o ciclo ativo e são apagados automaticamente 30 dias após o fechamento e quitação do ciclo.',
       'Cópias de segurança do banco são mantidas pelo provedor por um período limitado e depois descartadas.',
+      'Relatórios de erro ficam no Sentry por um período limitado, de no máximo 90 dias, e depois são apagados.',
     ]),
-    LegalSection('8. Segurança', [
+    LegalSection('9. Segurança', [
       'Os dados trafegam cifrados (TLS) e ficam cifrados no banco. Cada casa só é vista pelos seus moradores, '
           'por regras de acesso no próprio banco, e as alterações financeiras ficam registradas.',
     ]),
-    LegalSection('9. Seus direitos', [
+    LegalSection('10. Seus direitos', [
       'Você pode, a qualquer momento: confirmar quais dados temos e baixá-los (Ajustes › Conta e segurança › '
           'Baixar meus dados); corrigir os seus dados (Ajustes); excluir a conta (Ajustes › Conta e segurança); '
           'retirar o consentimento da IA; e pedir informações sobre o compartilhamento.',
-      'Para qualquer outro pedido, escreva para $kLegalContactEmail. Você também pode reclamar à Autoridade Nacional '
-          'de Proteção de Dados (ANPD).',
+      'Para qualquer outro pedido, escreva para $kLegalContactEmail, que é o canal de atendimento ao titular. '
+          'Respondemos em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).',
     ]),
-    LegalSection('10. Menores de idade', [
-      'O app não é para menores de 18 anos.',
-    ]),
-    LegalSection('11. Mudanças nesta política', [
+    LegalSection('11. Menores de idade', ['O app não é para menores de 18 anos.']),
+    LegalSection('12. Mudanças nesta política', [
       'Quando esta política mudar de forma relevante, o app pede o seu aceite de novo antes de continuar.',
     ]),
   ],
