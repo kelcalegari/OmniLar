@@ -290,18 +290,21 @@ class SupabaseImportRepository implements ImportRepository {
         final order = payerOf.keys.toList();
         final sorted = [...rows]
           ..sort((a, b) => order.indexOf(a['batch_id'] as String).compareTo(order.indexOf(b['batch_id'] as String)));
-        // Despesa excluída ou empréstimo cancelado depois da importação não
-        // conta mais (a duplicata que a prévia criou, por exemplo)
+        // Despesa excluída ou passada para outra fatura, ou empréstimo
+        // cancelado depois da importação, não conta mais (a duplicata que a
+        // prévia criou, a compra que era da fatura seguinte)
         final expenseIds = {for (final row in sorted) ?row['expense_id'] as String?};
         final loanIds = {for (final row in sorted) ?row['loan_id'] as String?};
         final gone = <String>{};
         if (expenseIds.isNotEmpty) {
-          final deleted = await client
+          final linked = await client
               .from('house_expenses')
-              .select('id')
-              .inFilter('id', expenseIds.toList())
-              .not('deleted_at', 'is', null);
-          gone.addAll([for (final e in deleted) e['id'] as String]);
+              .select('id, due_date, deleted_at')
+              .inFilter('id', expenseIds.toList());
+          for (final e in linked) {
+            final moved = e['due_date'] != null && e['due_date'] != due;
+            if (e['deleted_at'] != null || moved) gone.add(e['id'] as String);
+          }
         }
         if (loanIds.isNotEmpty) {
           final cancelled = await client
