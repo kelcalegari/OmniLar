@@ -132,9 +132,9 @@ class _CycleLoanSettlementSheetState extends State<CycleLoanSettlementSheet> {
         content: Text(
           fromContribution
               ? 'Vai baixar ${chosen.length} parcela(s), total de ${total.formatted}, usando o aporte já feito neste ciclo. '
-                  'No fechamento, esse valor sai do aporte de quem pagou. Não dá para desfazer.'
+                  'No fechamento, esse valor sai do aporte de quem pagou. Dá para estornar depois no histórico do empréstimo.'
               : 'Vai registrar o pagamento de ${chosen.length} parcela(s), total de ${total.formatted}, feito à parte. '
-                  'Não dá para desfazer.',
+                  'Dá para estornar depois no histórico do empréstimo.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
