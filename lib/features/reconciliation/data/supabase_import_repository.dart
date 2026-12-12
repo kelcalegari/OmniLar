@@ -178,6 +178,51 @@ class SupabaseImportRepository implements ImportRepository {
   }
 
   @override
+  Future<List<PriorInvoiceImport>> priorInvoiceImports({
+    required String paymentMethodId,
+    required DateTime dueDate,
+  }) async {
+    if (!isUuid(paymentMethodId)) return const [];
+    try {
+      final batches = await client
+          .from('import_batches')
+          .select('id, file_name, created_at')
+          .eq('house_id', _houseId)
+          .eq('payment_method_id', paymentMethodId)
+          .eq('invoice_due_date', _dateOnly(dueDate))
+          .eq('status', 'confirmed')
+          .order('created_at');
+      if (batches.isEmpty) return const [];
+      final rows = await client
+          .from('import_lines')
+          .select('batch_id, line_date, amount_cents, kind')
+          .eq('house_id', _houseId)
+          .inFilter('batch_id', [for (final b in batches) b['id'] as String])
+          .inFilter('kind', ['purchase', 'refund'])
+          .neq('decision', 'skipped');
+      return [
+        for (final batch in batches)
+          PriorInvoiceImport(
+            batchId: batch['id'] as String,
+            fileName: batch['file_name'] as String? ?? '',
+            createdAt: DateTime.parse(batch['created_at'] as String).toLocal(),
+            lines: [
+              for (final row in rows)
+                if (row['batch_id'] == batch['id'])
+                  (
+                    date: DateTime.parse(row['line_date'] as String),
+                    cents: (row['amount_cents'] as num).toInt(),
+                    isRefund: row['kind'] == 'refund',
+                  ),
+            ],
+          ),
+      ];
+    } catch (e) {
+      throw _failure('Erro ao consultar importações anteriores da fatura', e);
+    }
+  }
+
+  @override
   Future<List<ImportBatch>> getHistory({int limit = 20}) async {
     try {
       final rows = await client

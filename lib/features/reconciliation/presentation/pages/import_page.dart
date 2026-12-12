@@ -660,6 +660,19 @@ class _ImportPageState extends State<ImportPage> {
       // Sem a resposta, vale a comparação com as despesas do app
     }
 
+    var prior = session.priorImports;
+    final dueDate = session.invoiceDueDate;
+    if (session.source.isCreditCard && dueDate != null) {
+      try {
+        prior = await sl<ImportRepository>().priorInvoiceImports(
+          paymentMethodId: session.source.id,
+          dueDate: dueDate,
+        );
+      } catch (_) {
+        // Sem a resposta, vale a assinatura de cada linha
+      }
+    }
+
     var plans = session.installmentPlans;
     if (session.source.isCreditCard) {
       try {
@@ -710,6 +723,7 @@ class _ImportPageState extends State<ImportPage> {
           loansNeedAcceptance: houseSettings.loanAcceptance.import,
         )
         .withImportedSignatures(imported)
+        .withPriorImports(prior)
         .withInstallmentPlans(
           plans,
           memberIds: {for (final m in _finance.state.members) m.id},
@@ -1474,6 +1488,22 @@ class _ImportPageState extends State<ImportPage> {
     );
   }
 
+  /// Aviso de que a fatura já foi importada (a prévia, por exemplo).
+  static String _priorImportsText(ImportSession session) {
+    final day = DateFormat('dd/MM');
+    final imports = session.priorImports;
+    final last = imports.last;
+    final when = imports.length == 1
+        ? 'em ${day.format(last.createdAt)}${last.fileName.isEmpty ? '' : ' (${last.fileName})'}'
+        : '${imports.length} vezes, a última em ${day.format(last.createdAt)}';
+    final same = session.sameAsPriorImportCount;
+    final due = session.invoiceDueDate;
+    final invoice = due == null ? 'Esta fatura' : 'A fatura que vence em ${day.format(due)}';
+    return '$invoice já foi importada $when. '
+        '${same == 0 ? 'Nenhuma compra deste arquivo tem a mesma data e valor de lá.' : same == 1 ? '1 compra com a mesma data e valor ficou como já importada e não é lançada de novo.' : '$same compras com a mesma data e valor ficaram como já importadas e não são lançadas de novo.'} '
+        'Confira as que sobraram antes de confirmar: podem ser a mesma compra com o valor lido diferente.';
+  }
+
   Widget _banner(
     String text,
     Color color,
@@ -1813,6 +1843,12 @@ class _ImportPageState extends State<ImportPage> {
           _fileWarning!,
           AppColors.folegoWarning,
           Icons.warning_amber_rounded,
+        ),
+      if (session.priorImports.isNotEmpty)
+        _banner(
+          _priorImportsText(session),
+          AppColors.folegoWarning,
+          Icons.content_copy_rounded,
         ),
       if (_failure != null)
         _banner(

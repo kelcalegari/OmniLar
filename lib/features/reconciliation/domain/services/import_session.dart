@@ -250,6 +250,9 @@ class ImportSession {
   /// Linhas já importadas que o usuário mandou lançar de novo (pelo id).
   final Set<String> forcedLineIds;
 
+  /// Importações confirmadas da mesma fatura (prévia ou fatura fechada).
+  final List<PriorInvoiceImport> priorImports;
+
   /// O que cada linha que não é compra pode virar (por id da linha).
   final Map<String, List<ExtraAction>> extraOptions;
 
@@ -309,6 +312,7 @@ class ImportSession {
     this.invoiceDueDate,
     this.importedSignatures = const {},
     this.forcedLineIds = const {},
+    this.priorImports = const [],
     this.extraOptions = const {},
     this.extraChoices = const {},
     this.knownExpenses = const [],
@@ -403,6 +407,7 @@ class ImportSession {
     String? payerMemberId,
     Set<String>? importedSignatures,
     Set<String>? forcedLineIds,
+    List<PriorInvoiceImport>? priorImports,
     Map<String, List<ExtraAction>>? extraOptions,
     Map<String, String>? extraChoices,
     List<HouseExpense>? knownExpenses,
@@ -425,6 +430,7 @@ class ImportSession {
       payerMemberId: payerMemberId ?? this.payerMemberId,
       importedSignatures: importedSignatures ?? this.importedSignatures,
       forcedLineIds: forcedLineIds ?? this.forcedLineIds,
+      priorImports: priorImports ?? this.priorImports,
       extraOptions: extraOptions ?? this.extraOptions,
       extraChoices: extraChoices ?? this.extraChoices,
       knownExpenses: knownExpenses ?? this.knownExpenses,
@@ -740,9 +746,46 @@ class ImportSession {
       _copy(forcedLineIds: {...forcedLineIds, lineId});
 
   bool _wasImported(ImportedStatementLine line) =>
-      line.signature != null &&
-      importedSignatures.contains(line.signature) &&
-      !forcedLineIds.contains(line.id);
+      !forcedLineIds.contains(line.id) &&
+      ((line.signature != null && importedSignatures.contains(line.signature)) ||
+          _inPriorImport(line));
+
+  /// Guarda as importações anteriores da mesma fatura.
+  ImportSession withPriorImports(List<PriorInvoiceImport> imports) =>
+      _copy(priorImports: imports);
+
+  /// Compras e estornos que já vieram em outra importação da mesma fatura.
+  int get sameAsPriorImportCount => lines.where(_inPriorImport).length;
+
+  /// A compra já veio em outra importação desta fatura? A prévia e a fatura
+  /// fechada escrevem a mesma compra de jeitos diferentes ("Transporte 99 SAO
+  /// PAULO BRA" e "99*"), então vale a data e o valor. Compras iguais no
+  /// mesmo dia contam uma a uma: a terceira de R$ 5,60 só é repetida se
+  /// alguma importação anterior trouxe três.
+  bool _inPriorImport(ImportedStatementLine line) {
+    if (priorImports.isEmpty || forcedLineIds.contains(line.id)) return false;
+    final isRefund = line.kind == StatementLineKind.refund;
+    if (!line.isPurchase && !isRefund) return false;
+    bool same(DateTime date, int cents, bool refund) =>
+        refund == isRefund &&
+        cents == line.amount.cents &&
+        date.year == line.date.year &&
+        date.month == line.date.month &&
+        date.day == line.date.day;
+
+    var occurrence = 0;
+    for (final other in lines) {
+      final otherRefund = other.kind == StatementLineKind.refund;
+      if ((other.isPurchase || otherRefund) && same(other.date, other.amount.cents, otherRefund)) occurrence++;
+      if (other.id == line.id) break;
+    }
+    var before = 0;
+    for (final prior in priorImports) {
+      final count = prior.lines.where((l) => same(l.date, l.cents, l.isRefund)).length;
+      if (count > before) before = count;
+    }
+    return occurrence <= before;
+  }
 
   /// Parâmetros da casa para esta importação: janelas do casamento e destino
   /// padrão das linhas novas (0100).
@@ -760,6 +803,7 @@ class ImportSession {
     payerMemberId: payerMemberId,
     importedSignatures: importedSignatures,
     forcedLineIds: forcedLineIds,
+    priorImports: priorImports,
     extraOptions: extraOptions,
     extraChoices: extraChoices,
     knownExpenses: knownExpenses,

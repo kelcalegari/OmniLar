@@ -7,6 +7,7 @@ import '../../../core/domain/value_objects/money.dart';
 import '../../finance/domain/entities/card_invoice_breakdown.dart';
 import '../../finance/domain/entities/house_expense.dart';
 import '../../p2p/data/datasources/p2p_datasource.dart';
+import '../domain/entities/imported_statement_line.dart';
 import '../domain/entities/installment_plan.dart';
 import '../domain/repositories/import_repository.dart';
 import '../domain/services/import_session.dart';
@@ -271,6 +272,36 @@ class MockImportRepository implements ImportRepository {
       };
 
   @override
+  Future<List<PriorInvoiceImport>> priorInvoiceImports({
+    required String paymentMethodId,
+    required DateTime dueDate,
+  }) async {
+    bool sameDay(DateTime? a) =>
+        a != null && a.year == dueDate.year && a.month == dueDate.month && a.day == dueDate.day;
+    return [
+      for (final stored in _imports.reversed)
+        if (!stored.batch.isUndone &&
+            stored.batch.paymentMethodId == paymentMethodId &&
+            sameDay(stored.batch.invoiceDueDate))
+          PriorInvoiceImport(
+            batchId: stored.batch.id,
+            fileName: stored.batch.fileName,
+            createdAt: stored.batch.createdAt,
+            lines: [
+              for (final record in stored.records)
+                if (record.outcome != LineOutcome.skipped &&
+                    (record.line.isPurchase || record.line.kind == StatementLineKind.refund))
+                  (
+                    date: record.line.date,
+                    cents: record.line.amount.cents,
+                    isRefund: record.line.kind == StatementLineKind.refund,
+                  ),
+            ],
+          ),
+    ];
+  }
+
+  @override
   Future<List<ImportBatch>> getHistory({int limit = 20}) async =>
       [for (final stored in _imports.take(limit)) stored.batch];
 
@@ -436,6 +467,12 @@ class DynamicImportRepository implements ImportRepository {
   @override
   Future<Set<String>> importedSignatures(String paymentMethodId) =>
       _active.importedSignatures(paymentMethodId);
+
+  @override
+  Future<List<PriorInvoiceImport>> priorInvoiceImports({
+    required String paymentMethodId,
+    required DateTime dueDate,
+  }) => _active.priorInvoiceImports(paymentMethodId: paymentMethodId, dueDate: dueDate);
 
   @override
   Future<List<ImportBatch>> getHistory({int limit = 20}) => _active.getHistory(limit: limit);
