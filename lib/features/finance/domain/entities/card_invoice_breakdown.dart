@@ -130,11 +130,18 @@ class CardInvoiceBreakdown extends Equatable {
   /// nenhuma linha importada criou: devedor e valor.
   final List<({String memberId, Money amount})> manualLoans;
 
+  /// Total do arquivo da importação mais recente (a fatura fechada, quando
+  /// ela veio depois da prévia) e o dia em que foi importado.
+  final Money? lastFileTotal;
+  final DateTime? lastFileImportedAt;
+
   CardInvoiceBreakdown({
     required Iterable<InvoiceFileLine> lines,
     required this.houseExpenses,
     this.importedFileTotal,
     this.manualLoans = const [],
+    this.lastFileTotal,
+    this.lastFileImportedAt,
   }) : lines = _dedupe(lines);
 
   /// A mesma compra em duas importações (prévia e fatura fechada) conta uma vez.
@@ -299,6 +306,13 @@ class CardInvoiceBreakdown extends Equatable {
   /// (positiva: o banco cobra mais).
   Money differenceFrom(Money bankAmount) => bankAmount - total;
 
+  /// Quanto o app soma a mais (positivo) ou a menos que o arquivo importado
+  /// por último; null sem importação.
+  Money? get differenceFromLastFile {
+    final file = lastFileTotal;
+    return file == null ? null : total - file;
+  }
+
   @override
-  List<Object?> get props => [lines, houseExpenses, importedFileTotal, manualLoans];
+  List<Object?> get props => [lines, houseExpenses, importedFileTotal, manualLoans, lastFileTotal, lastFileImportedAt];
 }

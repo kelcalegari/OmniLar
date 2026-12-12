@@ -267,7 +267,7 @@ class SupabaseImportRepository implements ImportRepository {
     try {
       final batches = await client
           .from('import_batches')
-          .select('id, payer_id, total_cents')
+          .select('id, payer_id, total_cents, created_at')
           .eq('house_id', _houseId)
           .eq('payment_method_id', paymentMethodId)
           .eq('invoice_due_date', due)
@@ -290,7 +290,29 @@ class SupabaseImportRepository implements ImportRepository {
         final order = payerOf.keys.toList();
         final sorted = [...rows]
           ..sort((a, b) => order.indexOf(a['batch_id'] as String).compareTo(order.indexOf(b['batch_id'] as String)));
+        // Despesa excluída ou empréstimo cancelado depois da importação não
+        // conta mais (a duplicata que a prévia criou, por exemplo)
+        final expenseIds = {for (final row in sorted) ?row['expense_id'] as String?};
+        final loanIds = {for (final row in sorted) ?row['loan_id'] as String?};
+        final gone = <String>{};
+        if (expenseIds.isNotEmpty) {
+          final deleted = await client
+              .from('house_expenses')
+              .select('id')
+              .inFilter('id', expenseIds.toList())
+              .not('deleted_at', 'is', null);
+          gone.addAll([for (final e in deleted) e['id'] as String]);
+        }
+        if (loanIds.isNotEmpty) {
+          final cancelled = await client
+              .from('p2p_loans')
+              .select('id')
+              .inFilter('id', loanIds.toList())
+              .eq('status', 'cancelled');
+          gone.addAll([for (final l in cancelled) l['id'] as String]);
+        }
         for (final row in sorted) {
+          if (gone.contains(row['expense_id']) || gone.contains(row['loan_id'])) continue;
           final line = invoiceFileLineFromRow(row, payerId: payerOf[row['batch_id']]);
           if (line != null) lines.add(line);
         }
@@ -338,6 +360,8 @@ class SupabaseImportRepository implements ImportRepository {
       return CardInvoiceBreakdown(
         lines: lines,
         importedFileTotal: fileTotals.isEmpty ? null : Money(fileTotals.reduce((a, b) => a > b ? a : b)),
+        lastFileTotal: fileTotals.isEmpty ? null : Money(fileTotals.last),
+        lastFileImportedAt: batches.isEmpty ? null : DateTime.parse(batches.last['created_at'] as String).toLocal(),
         manualLoans: manualLoans,
         houseExpenses: {
           for (final e in expenses)

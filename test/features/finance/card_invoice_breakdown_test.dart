@@ -205,6 +205,20 @@ void main() {
       expect(breakdown.total, const Money(480 + 560 + 560 + 2480 + 435 + 6000));
     });
 
+    test('compara a fatura do app com o arquivo importado por último', () {
+      final breakdown = CardInvoiceBreakdown(
+        lines: const [InvoiceFileLine(amount: Money(10000), kind: InvoicePartKind.house, expenseId: 'e1')],
+        houseExpenses: const {'e1': Money(10000), 'a_mao': Money(435)},
+        importedFileTotal: const Money(10000),
+        lastFileTotal: const Money(10000),
+      );
+      expect(breakdown.differenceFromLastFile, const Money(435));
+      expect(
+        CardInvoiceBreakdown(lines: const [], houseExpenses: const {}).differenceFromLastFile,
+        isNull,
+      );
+    });
+
     test('linha gravada no banco vira a parte certa', () {
       InvoiceFileLine? row(Map<String, dynamic> values) =>
           invoiceFileLineFromRow({'amount_cents': 1000, 'kind': 'purchase', ...values}, payerId: 'kelvynn');

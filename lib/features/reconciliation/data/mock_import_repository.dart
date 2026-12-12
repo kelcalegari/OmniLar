@@ -357,6 +357,8 @@ class MockImportRepository implements ImportRepository {
       importedFileTotal: batches.isEmpty
           ? null
           : batches.map((b) => b.batch.total).reduce((a, b) => a.cents >= b.cents ? a : b),
+      lastFileTotal: batches.isEmpty ? null : batches.last.batch.total,
+      lastFileImportedAt: batches.isEmpty ? null : batches.last.batch.createdAt,
       houseExpenses: <String, Money>{
         for (final e in expenses)
           if (e.paymentMethodId == paymentMethodId &&
