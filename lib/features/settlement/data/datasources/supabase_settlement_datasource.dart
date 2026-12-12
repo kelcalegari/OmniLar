@@ -252,6 +252,7 @@ class SupabaseSettlementDataSource implements SettlementDataSource {
       refundSurplus: options?.surplusAction == SurplusAction.refund,
       houseShortfallAlreadySettled: houseShortfallAlreadySettled,
       houseLoansAlreadyReceived: houseLoansAlreadyReceived,
+      loanPaymentsFromContributions: await _loanPaymentsFromContributions(cycle),
     );
     return summary.copyWith(
       isReopened: isReopened,
@@ -598,6 +599,28 @@ class SupabaseSettlementDataSource implements SettlementDataSource {
       });
     } catch (e) {
       debugPrint('[confirmSettlement] Retrato do fechamento não gravado: $e');
+    }
+  }
+
+  /// Empréstimos com o Caixa baixados antes do fechamento com o aporte deste
+  /// ciclo (0127), somados por quem pagou.
+  Future<Map<String, Money>> _loanPaymentsFromContributions(FinancialCycle cycle) async {
+    try {
+      final rows = await client
+          .from('payments')
+          .select('payer_id, amount_cents')
+          .eq('house_id', _houseId)
+          .eq('contribution_cycle_start', cycle.startDate.toIso8601String().split('T')[0]);
+      final totals = <String, int>{};
+      for (final r in rows) {
+        final payer = r['payer_id'] as String?;
+        if (payer == null) continue;
+        totals[payer] = (totals[payer] ?? 0) + ((r['amount_cents'] as num?)?.toInt() ?? 0);
+      }
+      return {for (final e in totals.entries) e.key: Money(e.value)};
+    } catch (_) {
+      // Sem a coluna (banco antes da 0127): nenhuma baixa pelo aporte
+      return const {};
     }
   }
 

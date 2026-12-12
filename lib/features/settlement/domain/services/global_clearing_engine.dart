@@ -49,6 +49,7 @@ class GlobalClearingEngine {
     bool refundSurplus = false,
     Money houseShortfallAlreadySettled = const Money.zero(),
     Money houseLoansAlreadyReceived = const Money.zero(),
+    Map<String, Money> loanPaymentsFromContributions = const {},
     OpeningBalanceRule? openingBalanceRule,
     OpeningInflows? openingInflows,
     OpeningInflowRules openingInflowRules = const OpeningInflowRules(),
@@ -462,11 +463,30 @@ class GlobalClearingEngine {
       }
 
       // Abater os aportes: a parte reduz o que cada um deve pelo percentual
-      // padrão. Nas outras regras ela fica no Caixa.
-      for (final part in openingParts) {
+      // padrão. Nas outras regras ela fica no Caixa. O que o Caixa emprestou
+      // neste ciclo já saiu do dinheiro de abertura: a devolução desse
+      // empréstimo não abate os aportes (mesma regra do valor fixo). Sai
+      // primeiro do que veio dos empréstimos e das caixinhas.
+      final freeCents = [for (final part in openingParts) part.amount.cents];
+      var lentCents = houseLoansFundedCents;
+      for (final kind in const [
+        OpeningInflowKind.houseLoansRepaid,
+        OpeningInflowKind.vaultWithdrawal,
+        OpeningInflowKind.rolledSurplus,
+        OpeningInflowKind.thirdParty,
+      ]) {
+        for (var i = 0; i < openingParts.length && lentCents > 0; i++) {
+          if (openingParts[i].kind != kind) continue;
+          final taken = math.min(lentCents, freeCents[i]);
+          freeCents[i] -= taken;
+          lentCents -= taken;
+        }
+      }
+      for (var i = 0; i < openingParts.length; i++) {
+        final part = openingParts[i];
         if (part.rule != OpeningBalanceRule.reduceQuotas) continue;
         applyOpeningBalanceToTargets(
-          part.amount.cents,
+          freeCents[i],
           {for (final m in members) m.id: (m.defaultSplitPercent * 100).round()},
           'Rateio pelo percentual padrão',
           title: abatementTitle(part),
@@ -519,6 +539,13 @@ class GlobalClearingEngine {
     // fechamento entra no Caixa. Num ciclo reaberto, soma o que já entrou antes.
     int houseLoanReceiptsCents = houseLoansAlreadyReceived.cents;
     final memberIdSet = members.map((m) => m.id).toSet();
+    // Parcelas baixadas antes do fechamento com o aporte do ciclo (0127): o
+    // dinheiro está no Caixa como aporte, mas pagou o empréstimo. Entra no
+    // Caixa como recebimento e sai do aporte de quem pagou.
+    for (final entry in loanPaymentsFromContributions.entries) {
+      if (!memberIdSet.contains(entry.key) || entry.value.cents <= 0) continue;
+      houseLoanReceiptsCents += entry.value.cents;
+    }
     for (final loan in loans) {
       if (!loan.isHouseLender || !memberIdSet.contains(loan.borrowerMemberId)) continue;
       // Reposição de Caixinha volta para a Caixinha, não para o Caixa
@@ -575,10 +602,14 @@ class GlobalClearingEngine {
       final memberContributions = contributions
           .where((c) => c.memberId == member.id)
           .toList();
+      // Parte do aporte que já baixou empréstimos com o Caixa (0127): não
+      // conta como aporte neste fechamento
+      final usedForLoansCents = math.max(0, loanPaymentsFromContributions[member.id]?.cents ?? 0);
       final paidCents = memberContributions.fold<int>(
-        0,
-        (acc, c) => acc + c.amount.cents,
-      );
+            0,
+            (acc, c) => acc + c.amount.cents,
+          ) -
+          usedForLoansCents;
       final paid = Money(paidCents);
       final contributionAudits = memberContributions
           .map(
@@ -760,6 +791,7 @@ class GlobalClearingEngine {
         p2pBorrowedDue: Money(p2pBorrowedCents),
         contributionRefund: contributionRefund,
         contributionExcessApplied: contributionExcessApplied,
+        contributionUsedForLoans: Money(usedForLoansCents),
       );
       memberBalances.add(balance);
 
@@ -779,6 +811,7 @@ class GlobalClearingEngine {
         netBalance: balance.netBalance,
         contributionRefund: contributionRefund,
         contributionExcessApplied: contributionExcessApplied,
+        contributionUsedForLoans: Money(usedForLoansCents),
         p2pPaidInCycle: p2pPaidInCycle,
         p2pReceivedInCycle: p2pReceivedInCycle,
         p2pPaidInCycleTotal: Money(p2pPaidInCycleCents),

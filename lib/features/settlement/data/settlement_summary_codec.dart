@@ -43,6 +43,7 @@ Map<String, dynamic> settlementSummaryToJson(SettlementSummary s) => {
             'p2p_borrowed_cents': m.p2pBorrowedDue.cents,
             'contribution_refund_cents': m.contributionRefund.cents,
             'contribution_excess_applied_cents': m.contributionExcessApplied.cents,
+            'contribution_used_for_loans_cents': m.contributionUsedForLoans.cents,
           },
       ],
       'transfers': [
@@ -73,6 +74,7 @@ Map<String, dynamic> _auditToJson(MemberAuditTrail a) => {
       'net_balance_cents': a.netBalance.cents,
       'contribution_refund_cents': a.contributionRefund.cents,
       'contribution_excess_applied_cents': a.contributionExcessApplied.cents,
+      'contribution_used_for_loans_cents': a.contributionUsedForLoans.cents,
       'expense_shares': [
         for (final e in a.expenseShares)
           {
@@ -188,6 +190,7 @@ MemberAuditTrail _auditFromJson(Map<String, dynamic> j) => MemberAuditTrail(
       netBalance: _money(j['net_balance_cents']),
       contributionRefund: _money(j['contribution_refund_cents']),
       contributionExcessApplied: _money(j['contribution_excess_applied_cents']),
+      contributionUsedForLoans: _money(j['contribution_used_for_loans_cents']),
       p2pPaidInCycle: [for (final p in _list(j['p2p_paid_in_cycle'])) _p2pFromJson(p)],
       p2pReceivedInCycle: [for (final p in _list(j['p2p_received_in_cycle'])) _p2pFromJson(p)],
       p2pPaidInCycleTotal: _money(j['p2p_paid_in_cycle_total_cents']),
@@ -219,6 +222,7 @@ SettlementSummary? settlementSummaryFromJson(
             p2pBorrowedDue: _money(m['p2p_borrowed_cents']),
             contributionRefund: _money(m['contribution_refund_cents']),
             contributionExcessApplied: _money(m['contribution_excess_applied_cents']),
+            contributionUsedForLoans: _money(m['contribution_used_for_loans_cents']),
           ),
       ],
       transfers: [

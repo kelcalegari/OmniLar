@@ -9,6 +9,7 @@ import '../../domain/entities/p2p_loan.dart';
 import '../../domain/services/installment_loan_groups.dart';
 import '../cubit/p2p_cubit.dart';
 import '../cubit/p2p_state.dart';
+import '../widgets/cycle_loan_settlement_sheet.dart';
 import '../widgets/installment_group_card.dart';
 import '../widgets/loan_card.dart';
 import 'create_loan_page.dart';
@@ -110,6 +111,16 @@ class _P2PPageContentState extends State<_P2PPageContent> {
                       child: const CreateLoanPage(),
                     );
                   },
+                ),
+                IconButton(
+                  key: const Key('p2p_settle_cycle_loans'),
+                  icon: const Icon(Icons.done_all_rounded),
+                  tooltip: 'Baixar empréstimos do ciclo',
+                  onPressed: () => showAdaptiveModal(
+                    context: context,
+                    maxWidth: 540,
+                    child: const CycleLoanSettlementSheet(),
+                  ),
                 ),
                 const PrivacyToggleButton(),
               ],
@@ -324,6 +335,16 @@ class _P2PPageContentState extends State<_P2PPageContent> {
                       child: const CreateLoanPage(),
                     );
                   },
+                ),
+                IconButton(
+                  key: const Key('p2p_settle_cycle_loans'),
+                  icon: const Icon(Icons.done_all_rounded),
+                  tooltip: 'Baixar empréstimos do ciclo',
+                  onPressed: () => showAdaptiveModal(
+                    context: context,
+                    maxWidth: 540,
+                    child: const CycleLoanSettlementSheet(),
+                  ),
                 ),
                 const PrivacyToggleButton(),
               ],

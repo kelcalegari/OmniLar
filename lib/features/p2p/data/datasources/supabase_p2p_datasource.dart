@@ -1,3 +1,5 @@
+import '../../../../core/domain/value_objects/financial_cycle.dart';
+import '../../domain/services/cycle_loan_settlement.dart';
 import 'p2p_loan_payload.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/domain/value_objects/money.dart';
@@ -292,6 +294,27 @@ class SupabaseP2PDataSource implements P2PDataSource {
       });
     } catch (e) {
       throw ServerFailure('Erro ao registrar abatimento do empréstimo P2P: $e');
+    }
+  }
+
+  @override
+  Future<void> settleCycleLoans(FinancialCycle cycle, List<CycleLoanItem> items, CycleLoanSource source) async {
+    String dateOnly(DateTime d) => d.toIso8601String().split('T')[0];
+    try {
+      // Tudo numa transação: ou todas as parcelas são baixadas, ou nenhuma
+      await client.rpc('settle_cycle_loans', params: {
+        'p_house_id': _houseId,
+        'p_cycle_start': dateOnly(cycle.startDate),
+        'p_cycle_end': dateOnly(cycle.endDate),
+        'p_installments': [
+          for (final item in items)
+            {'installment_id': item.installment.id, 'amount_cents': item.amount.cents},
+        ],
+        'p_from_contribution': source == CycleLoanSource.contribution,
+      });
+    } catch (e) {
+      if (e is PostgrestException) throw ServerFailure(e.message);
+      throw ServerFailure('Erro ao baixar os empréstimos do ciclo: $e');
     }
   }
 

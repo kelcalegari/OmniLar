@@ -1,3 +1,5 @@
+import '../../../../core/domain/value_objects/financial_cycle.dart';
+import '../../domain/services/cycle_loan_settlement.dart';
 import '../../../../core/network/offline_queue.dart';
 import '../../../../core/network/offline_sync_service.dart';
 import '../../../../core/utils/uuid.dart';
@@ -61,6 +63,10 @@ class P2PRepositoryImpl implements P2PRepository {
   @override
   Future<void> payLoan(String loanId, Money amount, {String? vaultId}) =>
       _dataSource.payLoan(loanId, amount, vaultId: vaultId);
+
+  @override
+  Future<void> settleCycleLoans(FinancialCycle cycle, List<CycleLoanItem> items, CycleLoanSource source) =>
+      _dataSource.settleCycleLoans(cycle, items, source);
 
   @override
   Future<void> setSettleInCycle(String loanId, bool settleInCycle) =>

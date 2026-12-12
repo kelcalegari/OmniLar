@@ -14,6 +14,10 @@ class MemberNetBalance {
   /// Aporte acima da meta usado para abater o que ele deve ao Caixa da Casa
   final Money contributionExcessApplied;
 
+  /// Parte do aporte do ciclo que já baixou empréstimos com o Caixa antes do
+  /// fechamento (0127). Já está descontada de [contributionPaid].
+  final Money contributionUsedForLoans;
+
   const MemberNetBalance({
     required this.memberId,
     required this.memberName,
@@ -24,6 +28,7 @@ class MemberNetBalance {
     required this.p2pBorrowedDue,
     this.contributionRefund = const Money.zero(),
     this.contributionExcessApplied = const Money.zero(),
+    this.contributionUsedForLoans = const Money.zero(),
   });
 
   /// Aporte ainda pendente de pagamento para a Casa

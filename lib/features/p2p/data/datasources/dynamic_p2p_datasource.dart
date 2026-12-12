@@ -1,3 +1,5 @@
+import '../../../../core/domain/value_objects/financial_cycle.dart';
+import '../../domain/services/cycle_loan_settlement.dart';
 import '../../domain/entities/p2p_loan.dart';
 import '../../domain/entities/p2p_payment_record.dart';
 import '../../../../core/domain/value_objects/money.dart';
@@ -52,6 +54,10 @@ class DynamicP2PDataSource implements P2PDataSource {
   @override
   Future<void> payLoan(String loanId, Money amount, {String? vaultId}) =>
       _active.payLoan(loanId, amount, vaultId: vaultId);
+
+  @override
+  Future<void> settleCycleLoans(FinancialCycle cycle, List<CycleLoanItem> items, CycleLoanSource source) =>
+      _active.settleCycleLoans(cycle, items, source);
 
   @override
   Future<void> setSettleInCycle(String loanId, bool settleInCycle) =>

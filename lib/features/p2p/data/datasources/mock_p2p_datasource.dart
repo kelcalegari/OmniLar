@@ -1,3 +1,5 @@
+import '../../../../core/domain/value_objects/financial_cycle.dart';
+import '../../domain/services/cycle_loan_settlement.dart';
 import 'package:clock/clock.dart';
 import '../../domain/entities/p2p_loan.dart';
 import '../../domain/entities/p2p_installment.dart';
@@ -298,6 +300,13 @@ class MockP2PDataSource implements P2PDataSource {
   @override
   Future<List<P2PPaymentRecord>> getLoanPayments(String loanId) async {
     return List.unmodifiable(_paymentsByLoan[loanId] ?? const []);
+  }
+
+  @override
+  Future<void> settleCycleLoans(FinancialCycle cycle, List<CycleLoanItem> items, CycleLoanSource source) async {
+    for (final item in items) {
+      await payInstallment(item.installment.id, item.amount);
+    }
   }
 
   @override
