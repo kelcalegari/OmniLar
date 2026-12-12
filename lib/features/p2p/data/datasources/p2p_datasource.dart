@@ -35,4 +35,8 @@ abstract class P2PDataSource {
 
   /// Histórico de pagamentos/abatimentos registrados para o empréstimo (mais recente primeiro).
   Future<List<P2PPaymentRecord>> getLoanPayments(String loanId);
+
+  /// Estorna um pagamento do empréstimo (0128): a parcela volta a ficar em
+  /// aberto e o que foi para uma Caixinha sai dela.
+  Future<void> reversePayment(String paymentId);
 }

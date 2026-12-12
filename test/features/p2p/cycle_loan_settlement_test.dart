@@ -70,10 +70,18 @@ P2PLoan _loan({
 class _FakeRepo implements P2PRepository {
   final List<P2PLoan> loans;
   final settled = <(List<String>, CycleLoanSource)>[];
+  final reversed = <String>[];
+  String? reverseError;
   _FakeRepo(this.loans);
 
   @override
   Future<List<P2PLoan>> getLoans() async => loans;
+  @override
+  Future<void> reversePayment(String paymentId) async {
+    if (reverseError != null) throw Exception(reverseError);
+    reversed.add(paymentId);
+  }
+
   @override
   Future<void> settleCycleLoans(FinancialCycle cycle, List<CycleLoanItem> items, CycleLoanSource source) async {
     settled.add(([for (final i in items) i.installment.id], source));
@@ -356,6 +364,38 @@ void main() {
 
       expect(repo.settled.single.$1, ['inst_a']);
       expect(repo.settled.single.$2, CycleLoanSource.contribution);
+    });
+  });
+
+  group('Estorno de pagamento', () {
+    test('Só pagamento identificado, não estornado e fora do fechamento', () {
+      final base = P2PPaymentRecord(amount: const Money(1000), paidAt: DateTime(2026, 12, 10), paymentId: 'p1');
+      expect(base.canReverse, isTrue);
+      expect(P2PPaymentRecord(amount: const Money(1000), paidAt: DateTime(2026, 12, 10)).canReverse, isFalse);
+      expect(
+        P2PPaymentRecord(amount: const Money(1000), paidAt: DateTime(2026, 12, 10), paymentId: 'p1', reversed: true)
+            .canReverse,
+        isFalse,
+      );
+      expect(
+        P2PPaymentRecord(
+          amount: const Money(1000),
+          paidAt: DateTime(2026, 12, 10),
+          paymentId: 'p1',
+          notes: 'Fechamento do ciclo',
+        ).canReverse,
+        isFalse,
+      );
+    });
+
+    test('O cubit estorna e devolve a mensagem do banco quando falha', () async {
+      final repo = _FakeRepo([]);
+      final cubit = P2PCubit(repo);
+      expect(await cubit.reversePayment('p1'), isNull);
+      expect(repo.reversed, ['p1']);
+
+      repo.reverseError = 'O ciclo deste pagamento já foi fechado.';
+      expect(await cubit.reversePayment('p2'), contains('já foi fechado'));
     });
   });
 }

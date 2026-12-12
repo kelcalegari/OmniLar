@@ -608,13 +608,16 @@ class SupabaseSettlementDataSource implements SettlementDataSource {
     try {
       final rows = await client
           .from('payments')
-          .select('payer_id, amount_cents')
+          .select('payer_id, amount_cents, payment_reversals(id)')
           .eq('house_id', _houseId)
           .eq('contribution_cycle_start', cycle.startDate.toIso8601String().split('T')[0]);
       final totals = <String, int>{};
       for (final r in rows) {
         final payer = r['payer_id'] as String?;
         if (payer == null) continue;
+        // Estornado (0128): não usou o aporte
+        final reversals = r['payment_reversals'];
+        if (reversals is List && reversals.isNotEmpty) continue;
         totals[payer] = (totals[payer] ?? 0) + ((r['amount_cents'] as num?)?.toInt() ?? 0);
       }
       return {for (final e in totals.entries) e.key: Money(e.value)};

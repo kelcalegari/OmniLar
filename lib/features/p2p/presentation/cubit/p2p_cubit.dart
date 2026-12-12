@@ -170,6 +170,17 @@ class P2PCubit extends Cubit<P2PState> {
     }
   }
 
+  /// Estorna um pagamento (0128). Devolve a mensagem de erro, ou null.
+  Future<String?> reversePayment(String paymentId) async {
+    try {
+      await _repository.reversePayment(paymentId);
+      await loadLoans();
+      return null;
+    } catch (e) {
+      return e is Failure ? e.message : '$e';
+    }
+  }
+
   Future<bool> setSettleInCycle(String loanId, bool settleInCycle) async {
     try {
       await _repository.setSettleInCycle(loanId, settleInCycle);

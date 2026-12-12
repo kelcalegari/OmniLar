@@ -130,11 +130,9 @@ begin
         and c.member_id = v_loan.borrower_id
         and c.cycle_start_date between p_cycle_start and p_cycle_end;
 
-      select coalesce(sum(p.amount_cents), 0) into v_used
-      from public.payments p
-      where p.house_id = p_house_id
-        and p.payer_id = v_loan.borrower_id
-        and p.contribution_cycle_start = p_cycle_start;
+      -- Já usado em baixas anteriores, sem os estornos (função da 0128,
+      -- resolvida só na execução)
+      v_used := public.contribution_used_for_loans(p_house_id, v_loan.borrower_id, p_cycle_start);
 
       if v_used + v_amount > v_aporte then
         raise exception 'O aporte deste ciclo não cobre a baixa de "%".', v_loan.title;

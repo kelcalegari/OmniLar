@@ -38,6 +38,9 @@ class MockP2PRepoForTest implements P2PRepository {
   Future<void> payLoan(String loanId, Money amount, {String? vaultId}) async {}
 
   @override
+  Future<void> reversePayment(String paymentId) async {}
+
+  @override
   Future<void> settleCycleLoans(FinancialCycle cycle, List<CycleLoanItem> items, CycleLoanSource source) async {}
 
   @override

@@ -60,6 +60,9 @@ class DynamicP2PDataSource implements P2PDataSource {
       _active.settleCycleLoans(cycle, items, source);
 
   @override
+  Future<void> reversePayment(String paymentId) => _active.reversePayment(paymentId);
+
+  @override
   Future<void> setSettleInCycle(String loanId, bool settleInCycle) =>
       _active.setSettleInCycle(loanId, settleInCycle);
 }

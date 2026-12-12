@@ -33,4 +33,8 @@ abstract class P2PRepository {
   /// do limite de aprovação da casa (0104). Recusar cancela o empréstimo.
   Future<void> decideLoanApproval(String loanId, {required bool approve});
   Future<List<P2PPaymentRecord>> getLoanPayments(String loanId);
+
+  /// Estorna um pagamento do empréstimo (0128): a parcela volta a ficar em
+  /// aberto e o que foi para uma Caixinha sai dela.
+  Future<void> reversePayment(String paymentId);
 }

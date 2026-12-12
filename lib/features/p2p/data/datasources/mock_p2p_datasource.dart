@@ -310,6 +310,11 @@ class MockP2PDataSource implements P2PDataSource {
   }
 
   @override
+  Future<void> reversePayment(String paymentId) async {
+    throw UnsupportedError('Estorno não disponível no modo demonstração.');
+  }
+
+  @override
   Future<void> payLoan(String loanId, Money amount, {String? vaultId}) async {
     final loan = _loans.where((l) => l.id == loanId).firstOrNull;
     if (loan == null) return;

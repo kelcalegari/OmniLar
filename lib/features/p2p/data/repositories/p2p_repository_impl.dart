@@ -69,6 +69,9 @@ class P2PRepositoryImpl implements P2PRepository {
       _dataSource.settleCycleLoans(cycle, items, source);
 
   @override
+  Future<void> reversePayment(String paymentId) => _dataSource.reversePayment(paymentId);
+
+  @override
   Future<void> setSettleInCycle(String loanId, bool settleInCycle) =>
       _dataSource.setSettleInCycle(loanId, settleInCycle);
 }
