@@ -46,4 +46,17 @@ void main() {
     expect(cubit.state, isA<_DummyError>());
     cubit.close();
   });
+
+  test('Ao Sentry vai só o tipo do estado, nunca o conteúdo', () {
+    final description = OmniBlocObserver.describeState(_StateWithData());
+    expect(description, '_StateWithData');
+    expect(description, isNot(contains('Aluguel')));
+    expect(description, isNot(contains('1234')));
+  });
+}
+
+class _StateWithData {
+  final double value = 1234.56;
+  @override
+  String toString() => '_StateWithData(Aluguel, R\$ $value, Fulano)';
 }
