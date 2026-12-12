@@ -702,6 +702,7 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
 
       int totalExpensesPaidCents = 0;
       int committedFutureExpensesCents = 0;
+      int paidByMembersCents = 0;
       final memberExpensesPaid = <String, Money>{};
 
       // Despesa paga com saldo próprio (VA, 0122) não sai do Caixa: fica fora do Fôlego
@@ -718,6 +719,11 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
           memberExpensesPaid[exp.paidByMemberId] = Money(current + exp.amount.cents);
         }
         if (SelfFundedExpenses.isSelfFunded(exp, selfFundedMethodIds)) continue;
+        // Boleto pago direto da conta de um morador não saiu do Caixa
+        if (SelfFundedExpenses.paidByMemberOutsideCaixa(exp)) {
+          paidByMembersCents += exp.amount.cents;
+          continue;
+        }
         if (exp.isPaid) {
           totalExpensesPaidCents += exp.amount.cents;
         } else {
@@ -747,6 +753,7 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
         houseLoansFunded: loansFunded,
         houseLoansReturned: inflows.houseLoansRepaid + await legacyLoanReturnsFuture,
         openingInflows: inflows,
+        paidByMembers: Money(paidByMembersCents),
       );
     } catch (e) {
       throw ServerFailure('Erro ao calcular resumo do ciclo: $e');

@@ -18,6 +18,13 @@ class SelfFundedExpenses {
   static bool isSelfFunded(HouseExpense expense, Set<String> methodIds) =>
       methodIds.contains(expense.paymentMethodId);
 
+  /// Despesa da casa que um morador pagou do próprio bolso (boleto na conta
+  /// dele, cartão dele). O dinheiro não saiu do Caixa: o fechamento conta o
+  /// valor como crédito de quem pagou, ao lado do aporte, então o Fôlego não
+  /// pode descontá-lo (nem depois do fechamento, que só acerta o crédito).
+  static bool paidByMemberOutsideCaixa(HouseExpense expense) =>
+      expense.isPaid && expense.paidOutOfPocket && expense.paymentMethodId != 'pm_caixa';
+
   /// Só as despesas que saem dos aportes (o Caixa e o rateio).
   static List<HouseExpense> funded(Iterable<HouseExpense> expenses, Set<String> methodIds) =>
       methodIds.isEmpty

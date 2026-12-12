@@ -511,6 +511,7 @@ class MockFinanceDataSource implements FinanceDataSource {
 
     Money totalPaid = const Money.zero();
     Money committedFuture = const Money.zero();
+    Money paidByMembers = const Money.zero();
     final memberPaid = <String, Money>{};
 
     // Despesa paga com saldo próprio (VA, 0122) não sai do Caixa: fica fora do Fôlego
@@ -520,6 +521,11 @@ class MockFinanceDataSource implements FinanceDataSource {
         memberPaid[exp.paidByMemberId] = (memberPaid[exp.paidByMemberId] ?? const Money.zero()) + exp.amount;
       }
       if (SelfFundedExpenses.isSelfFunded(exp, selfFundedMethodIds)) continue;
+      // Boleto pago direto da conta de um morador não saiu do Caixa
+      if (SelfFundedExpenses.paidByMemberOutsideCaixa(exp)) {
+        paidByMembers += exp.amount;
+        continue;
+      }
       if (exp.isPaid) {
         totalPaid += exp.amount;
       } else {
@@ -545,6 +551,7 @@ class MockFinanceDataSource implements FinanceDataSource {
       vaultReturns: await getVaultReturnsForCycle(cycle),
       houseLoansFunded: loansFunded,
       openingInflows: await getOpeningInflows(cycle),
+      paidByMembers: paidByMembers,
     );
   }
 

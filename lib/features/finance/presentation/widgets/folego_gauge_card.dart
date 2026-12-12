@@ -303,6 +303,26 @@ class FolegoGaugeCard extends StatelessWidget {
                       ],
                     ),
                   ],
+                  // Boleto pago direto da conta de um morador: conta como despesa da
+                  // casa no fechamento, mas não saiu do Caixa nem do fôlego
+                  if (!summary.paidByMembers.isZero) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      key: const Key('folego_paid_by_members'),
+                      children: [
+                        Icon(Icons.account_balance_wallet_outlined,
+                            size: 14, color: theme.textTheme.bodySmall?.color),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Pago direto pelos moradores (fora do Caixa): '
+                            '${summary.paidByMembers.format()}',
+                            style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   // Indicador de Gasto Diário Seguro (Burn Rate - Fase 2.1)
                   // Só no ciclo em andamento: em ciclo passado ou futuro não há "dias restantes"
                   if (isCurrentCycle) ...[

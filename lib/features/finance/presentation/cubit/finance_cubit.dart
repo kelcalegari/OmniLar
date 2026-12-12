@@ -706,11 +706,13 @@ class FinanceCubit extends Cubit<FinanceState> {
 
       FinancialCycleSummary? updatedSummary = state.summary;
       // Despesa paga com saldo próprio (VA, 0122) nunca entrou no Fôlego
+      // nem a paga do bolso de um morador (não saiu do Caixa)
       final selfFunded = deleted != null &&
-          SelfFundedExpenses.isSelfFunded(
-            deleted,
-            SelfFundedExpenses.methodIds(state.paymentMethods),
-          );
+          (SelfFundedExpenses.isSelfFunded(
+                deleted,
+                SelfFundedExpenses.methodIds(state.paymentMethods),
+              ) ||
+              SelfFundedExpenses.paidByMemberOutsideCaixa(deleted));
       if (deleted != null && state.summary != null && !selfFunded) {
         final currentSummary = state.summary!;
         final deletedAmount = deleted.amount;
@@ -725,6 +727,7 @@ class FinanceCubit extends Cubit<FinanceState> {
             folego: newFolego,
             memberContributions: currentSummary.memberContributions,
             memberExpensesPaid: currentSummary.memberExpensesPaid,
+            paidByMembers: currentSummary.paidByMembers,
           );
         } else {
           final newCommitted = currentSummary.committedFutureExpenses - deletedAmount;
@@ -737,6 +740,7 @@ class FinanceCubit extends Cubit<FinanceState> {
             folego: newFolego,
             memberContributions: currentSummary.memberContributions,
             memberExpensesPaid: currentSummary.memberExpensesPaid,
+            paidByMembers: currentSummary.paidByMembers,
           );
         }
       }
