@@ -31,6 +31,11 @@ class FinancialCycleSummary extends Equatable {
   /// somada ao fôlego; serve para mostrar o empréstimo líquido num lugar só.
   final Money houseLoansReturned;
 
+  /// Despesas da casa pagas do bolso de um morador no ciclo. Não saíram do
+  /// Caixa, então ficam fora de [totalExpensesPaid] e do fôlego; o fechamento
+  /// conta o valor como crédito de quem pagou.
+  final Money paidByMembers;
+
   /// O dinheiro do início do ciclo separado por origem (sobra, empréstimos
   /// pagos de volta, resgates por caixinha). Nulo quando não se sabe.
   final OpeningInflows? openingInflows;
@@ -47,6 +52,7 @@ class FinancialCycleSummary extends Equatable {
     this.houseLoansFunded = const Money.zero(),
     this.houseLoansReturned = const Money.zero(),
     this.openingInflows,
+    this.paidByMembers = const Money.zero(),
   });
 
   /// Alias para despesas pagas no ciclo
@@ -125,5 +131,6 @@ class FinancialCycleSummary extends Equatable {
         houseLoansFunded,
         houseLoansReturned,
         openingInflows,
+        paidByMembers,
       ];
 }
