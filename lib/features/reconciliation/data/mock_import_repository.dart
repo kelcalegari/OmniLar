@@ -304,7 +304,7 @@ class MockImportRepository implements ImportRepository {
     ];
     final lines = [
       for (final stored in batches)
-        for (final record in stored.records) ?invoiceFileLineOf(record, payerId: stored.payerId),
+        for (final record in stored.records) ?invoiceFileLineOf(record, payerId: stored.payerId, batchId: stored.batch.id),
     ];
     // Janela larga: a compra pode contar no ciclo da data dela, e não no do vencimento
     final expenses = await finance.getExpensesForCycle(

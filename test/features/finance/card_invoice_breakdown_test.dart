@@ -152,6 +152,59 @@ void main() {
       expect(breakdown.fileTotal, const Money(15000));
     });
 
+    test('fatura Inter de 12/12: prévia e fatura fechada com textos diferentes contam uma vez', () {
+      InvoiceFileLine line(
+        String batch,
+        int day,
+        int cents,
+        String text, {
+        String? expense,
+        InvoicePartKind kind = InvoicePartKind.house,
+        String? loan,
+      }) => InvoiceFileLine(
+        amount: Money(cents),
+        kind: kind,
+        batchId: batch,
+        date: DateTime(2026, 11, day),
+        signature: '2026-11-$day|$cents|$text#1',
+        expenseId: expense,
+        loanId: loan,
+        memberId: loan == null ? null : 'cristiano',
+      );
+      final breakdown = CardInvoiceBreakdown(
+        lines: [
+          // Prévia (mais antiga): textos do app do banco
+          line('previa', 5, 480, 'transporte 99 sao paulo bra', expense: 'e99'),
+          line('previa', 26, 560, 'supermercado koch a', expense: 'koch1'),
+          line('previa', 26, 560, 'supermercado koch b', expense: 'koch2'),
+          line('previa', 25, 2480, 'compras apple', kind: InvoicePartKind.loan, loan: 'loanPrevia'),
+          line('previa', 12, 6000, 'outros tim', kind: InvoicePartKind.loan, loan: 'loanPrevia'),
+          line('previa', 30, 435, 'koch so na previa', expense: 'kochPrevia'),
+          // Fatura fechada (mais nova): textos do PDF
+          line('fechada', 5, 480, '99', expense: 'e99'),
+          line('fechada', 26, 560, 'koch hipermercado a', expense: 'koch1'),
+          line('fechada', 26, 560, 'koch hipermercado b', expense: 'koch2'),
+          line('fechada', 25, 2480, 'apple com bill', expense: 'apple'),
+          line('fechada', 12, 6000, 'tim', kind: InvoicePartKind.loan, loan: 'loanFechada'),
+        ],
+        houseExpenses: const {
+          'e99': Money(480),
+          'koch1': Money(560),
+          'koch2': Money(560),
+          'apple': Money(2480),
+          'kochPrevia': Money(435),
+        },
+      );
+
+      expect(breakdown.lines.length, 6);
+      final house = breakdown.parts.firstWhere((p) => p.kind == InvoicePartKind.house);
+      expect((house.amount, house.count), (const Money(480 + 560 + 560 + 2480 + 435), 5));
+      final loan = breakdown.parts.firstWhere((p) => p.kind == InvoicePartKind.loan);
+      expect((loan.amount, loan.count), (const Money(6000), 1));
+      expect(breakdown.houseOutsideFile, isEmpty);
+      expect(breakdown.total, const Money(480 + 560 + 560 + 2480 + 435 + 6000));
+    });
+
     test('linha gravada no banco vira a parte certa', () {
       InvoiceFileLine? row(Map<String, dynamic> values) =>
           invoiceFileLineFromRow({'amount_cents': 1000, 'kind': 'purchase', ...values}, payerId: 'kelvynn');

@@ -235,7 +235,7 @@ class SupabaseImportRepository implements ImportRepository {
         final rows = await client
             .from('import_lines')
             .select(
-              'batch_id, amount_cents, kind, signature, split_destination, '
+              'batch_id, line_date, amount_cents, kind, signature, split_destination, '
               'assigned_member_id, decision, expense_id, loan_id',
             )
             .eq('house_id', _houseId)

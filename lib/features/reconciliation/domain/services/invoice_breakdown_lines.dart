@@ -26,7 +26,7 @@ InvoicePartKind invoicePartKindOf({
 
 /// Linha da fatura inteira a partir do registro de uma importação, ou null
 /// quando não entra na soma (pagamento da fatura anterior, entrada).
-InvoiceFileLine? invoiceFileLineOf(ImportLineRecord record, {String? payerId}) {
+InvoiceFileLine? invoiceFileLineOf(ImportLineRecord record, {String? payerId, String? batchId}) {
   final line = record.line;
   final isRefund = line.kind == StatementLineKind.refund;
   if (!line.isPurchase && !isRefund) return null;
@@ -44,6 +44,8 @@ InvoiceFileLine? invoiceFileLineOf(ImportLineRecord record, {String? payerId}) {
     signature: line.signature,
     expenseId: record.expenseId,
     loanId: record.loanId,
+    batchId: batchId,
+    date: line.date,
   );
 }
 
@@ -70,5 +72,7 @@ InvoiceFileLine? invoiceFileLineFromRow(Map<String, dynamic> row, {String? payer
     signature: row['signature'] as String?,
     expenseId: expenseId,
     loanId: loanId,
+    batchId: row['batch_id'] as String?,
+    date: DateTime.tryParse(row['line_date'] as String? ?? ''),
   );
 }
