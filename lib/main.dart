@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import 'core/widgets/demo_mode_banner.dart';
 import 'core/config/firebase_config.dart';
 import 'core/di/service_locator.dart';
 import 'core/logging/omni_bloc_observer.dart';
@@ -168,7 +169,9 @@ class OmniLarApp extends StatelessWidget {
               builder: (context, child) => SearchShortcut.listener(
                 child: StorageNoticeBanner(
                   onLearnMore: () => AppRouter.router.push('/privacidade'),
-                  child: OfflineBanner(child: child ?? const SizedBox.shrink()),
+                  child: DemoModeBanner(
+                    child: OfflineBanner(child: child ?? const SizedBox.shrink()),
+                  ),
                 ),
               ),
             );

@@ -2,20 +2,22 @@
 
 Aplicativo para quem mora junto organizar **o dinheiro e a rotina da casa num só lugar**: Caixa da Casa, rateio das despesas, fechamento do ciclo com um único Pix, empréstimos entre moradores, caixinhas, agenda, tarefas, lista de compras, importação de fatura e leitura de nota e boleto.
 
-**Demo:** https://omnilar.web.app (instalável no iPhone como PWA) · **Android:** APK de release
+**Demo:** https://omnilar.web.app (sem cadastro: abre uma casa de exemplo e nada fica salvo; instalável no iPhone como PWA) · **Android:** [APK de release](https://omnilar.web.app/apk)
 
 > **Sobre este projeto:** foi desenvolvido por mim, **com apoio intenso de IA (Claude)** na escrita do código. Eu defini o produto, as regras de negócio e a arquitetura, revisei as decisões e testo o app com sessão real. A documentação em [`Documentacao/`](Documentacao/) registra essas decisões.
 
 ## O que ele faz
 
-- **Dinheiro da casa:** Caixa da Casa por ciclo, três modelos de rateio (porcentagem, aportes fixos e por categoria), despesas compostas, contas recorrentes e cartão dentro da fatura.
+- **Dinheiro da casa:** Caixa da Casa por ciclo, três modelos de rateio (porcentagem, aportes fixos e por categoria), despesas compostas, item pessoal dentro de uma compra da casa, contas recorrentes e cartão dentro da fatura.
+- **Fôlego:** quanto a casa ainda tem para o resto do ciclo. Boleto da casa pago da conta de um morador conta como aporte dele e não sai do Caixa duas vezes.
 - **Fechamento do ciclo (Super Pix):** um motor de compensação cruza o Caixa da Casa com as dívidas entre moradores e entrega um único fechamento por ciclo, com memória de cálculo.
-- **Empréstimos e caixinhas:** parcelas, pagamento parcial, perdão, renegociação e metas com prazo.
-- **Importação e conciliação:** fatura e extrato (OFX, CSV, PDF e foto), com regras aprendidas.
+- **Empréstimos e caixinhas:** parcelas, pagamento parcial, perdão, renegociação, aceite de quem deve, baixa das parcelas do ciclo (pelo Caixa ou pelo aporte acima da meta), estorno de pagamento lançado errado e caixinhas com meta e prazo.
+- **Importação e conciliação:** fatura e extrato (OFX, CSV, PDF e foto), com regras aprendidas. A prévia da fatura e a fatura fechada contam uma vez só.
 - **Captura:** QR Code de NFC-e, boleto e foto lida por IA, sempre com **revisão humana antes de gravar**.
 - **Rotina:** agenda com RSVP e recorrência, tarefas e lista de compras em tempo real.
 - **Conta e administração:** cadastro com código de confirmação, aprovação de contas, planos Free/Premium e painel admin.
 - **Notificações:** sino em tempo real, lembretes agendados (`pg_cron`) e push via FCM.
+- **Privacidade:** Termos de uso e Política de Privacidade com novo aceite a cada versão, aviso de armazenamento no navegador (a web só usa armazenamento necessário) e Sentry sem o conteúdo das telas.
 
 ## Arquitetura
 
@@ -37,19 +39,19 @@ flowchart LR
 | Backend | Supabase: Postgres com RLS, Auth, Realtime, Storage e Edge Functions |
 | Push e hospedagem | Firebase Cloud Messaging e Firebase Hosting |
 | Erros | Sentry |
-| CI | GitHub Actions (análise e testes) |
+| CI | GitHub Actions: análise e testes em todo PR; a cada push na `main` publica a web, o APK e as migrations |
 
 Algumas decisões que vale conhecer:
 
 - **Organização por feature** (`lib/features/*`), cada uma com `data`, `domain` e `presentation`; o domínio é Dart puro e testável.
 - **Modo demo:** cada fonte de dados tem a versão Supabase e a de demonstração, então a suíte de testes roda sem backend.
-- **Fila offline** para lançamentos simples, com reenvio ao voltar a rede.
+- **Sem internet:** o app mostra a última cópia salva no aparelho (cifrada, por usuário) e os lançamentos simples entram numa fila, reenviada quando a rede volta.
 - **Segurança no banco:** isolamento por casa via RLS; o fechamento é gravado numa transação atômica.
-- **122 migrations** versionadas em `supabase/migrations`.
+- **128 migrations** versionadas em `supabase/migrations`.
 
 ## Testes
 
-Mais de 180 arquivos de teste (domínio, cubits, serviços e widgets) rodam contra o modo demo.
+Mais de 190 arquivos de teste (domínio, cubits, serviços e widgets) rodam contra o modo demo.
 
 ```bash
 flutter analyze
@@ -72,9 +74,10 @@ Aplique as migrations de `supabase/migrations` no seu projeto. Sem os `--dart-de
 ## Limitações conhecidas
 
 - O push ainda não foi validado em um aparelho real.
-- Sem cache local: sem rede, as listas não carregam (só a fila offline de lançamentos simples).
+- Sem rede, o app só lê a última cópia salva: editar, fechar o ciclo e importar precisam de conexão (só os lançamentos simples entram na fila).
 - O cálculo do fechamento roda no app e o banco confere; mover tudo para o banco está planejado em [`fechamento_no_banco.md`](Documentacao/fechamento_no_banco.md).
 - Uso real hoje: uma casa, duas contas. Não está na Google Play.
+- Termos e Política ainda não passaram por revisão de advogado.
 
 ## Documentação
 
