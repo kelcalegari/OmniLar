@@ -810,12 +810,18 @@ class _SettlementHubContent extends StatelessWidget {
     final isSettled = summary.status == SettlementStatus.settled;
     // Aporte devido menos o pago: positivo ainda vai entrar, negativo entrou a
     // mais. O excesso que abateu empréstimos com o Caixa já está no saldo.
+    // Conta da casa paga do bolso de um morador vale como aporte dele: tem
+    // linha própria e não é aporte a receber.
+    final paidByMembers = Money(
+      summary.memberBalances.fold<int>(0, (acc, m) => acc + m.outOfPocketExpenses.cents),
+    );
     final contributionGap = Money(
       summary.memberBalances.fold<int>(
             0,
             (acc, m) => acc + m.contributionDue.cents + m.contributionExcessApplied.cents,
           ) -
-          summary.totalContributions.cents,
+          summary.totalContributions.cents -
+          paidByMembers.cents,
     );
 
     return Card(
@@ -951,6 +957,28 @@ class _SettlementHubContent extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
+            if (paidByMembers.cents > 0) ...[
+              Row(
+                key: const ValueKey('settlement_paid_by_members'),
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Contas pagas do bolso (contam como aporte):',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  ),
+                  PrivacySensitiveText(
+                    paidByMembers.formatted,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.creditGreen,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+            ],
             // O saldo conta o aporte devido, não o pago: a diferença tem linha
             // própria para a conta da tela fechar
             if (contributionGap.cents != 0) ...[
@@ -1331,10 +1359,11 @@ class _SettlementHubContent extends StatelessWidget {
         vaultsWithBalance.any((v) => v.id == state.options.deficitVaultId)
         ? state.options.deficitVaultId
         : null;
-    // Cada um já aportou o devido, com a parte do excedente: ninguém paga a mais
+    // Cada um já aportou o devido (aporte + contas pagas do bolso), com a parte
+    // do excedente: ninguém paga a mais
     final paidByContributions = summary.memberBalances.isNotEmpty &&
         summary.memberBalances.every(
-          (m) => m.contributionPaid.cents >= m.contributionDue.cents,
+          (m) => m.contributionPaid.cents + m.outOfPocketExpenses.cents >= m.contributionDue.cents,
         );
     final accent = paidByContributions ? AppColors.creditGreen : AppColors.debtRed;
 

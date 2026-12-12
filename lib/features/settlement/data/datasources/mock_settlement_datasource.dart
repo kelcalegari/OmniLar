@@ -350,8 +350,8 @@ class MockSettlementDataSource implements SettlementDataSource {
 
     // 3. Registra os aportes compensatórios no Caixa da Casa para equilibrar o saldo/fôlego
     for (final balance in summary.memberBalances) {
-      final missingAporteCents =
-          balance.contributionDue.cents - balance.contributionPaid.cents;
+      // Conta da casa paga do bolso já vale como aporte
+      final missingAporteCents = balance.contributionMissingAfterOutOfPocket.cents;
       // Sobra devolvida a quem já tinha aportado: sai do Caixa de volta para o morador
       if (balance.contributionRefund.cents > 0) {
         await financeDataSource.addContribution(

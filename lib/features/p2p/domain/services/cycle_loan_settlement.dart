@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import '../../../../core/domain/value_objects/financial_cycle.dart';
 import '../../../../core/domain/value_objects/money.dart';
+import '../../../settlement/domain/entities/member_net_balance.dart';
 import '../entities/p2p_installment.dart';
 import '../entities/p2p_loan.dart';
 
@@ -71,6 +74,24 @@ class CycleLoanSettlement {
     }
     return {for (final e in totals.entries) e.key: Money(e.value)};
   }
+
+  /// Quanto cada morador pagou acima da meta no ciclo e pode usar na baixa
+  /// "Já veio no aporte". Conta o aporte e as contas da casa que ele pagou do
+  /// bolso (boleto na conta dele): o fechamento credita as duas coisas, então
+  /// quem pagou boletos e aportou só a diferença também tem aporte sobrando.
+  /// Nunca passa do aporte que ainda está livre, que é o dinheiro no Caixa.
+  static Map<String, Money> contributionExcess(Iterable<MemberNetBalance> balances) => {
+        for (final b in balances)
+          b.memberId: Money(
+            math.max(
+              0,
+              math.min(
+                b.contributionPaid.cents + b.outOfPocketExpenses.cents - b.contributionDue.cents,
+                b.contributionPaid.cents,
+              ),
+            ),
+          ),
+      };
 
   /// Devedores cuja escolha passa do aporte acima da meta que cada um tem
   /// disponível ([available], por morador). Vazio = a baixa pelo aporte cabe.

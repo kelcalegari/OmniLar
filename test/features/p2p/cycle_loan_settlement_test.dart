@@ -17,6 +17,7 @@ import 'package:omni_lar/features/p2p/domain/services/cycle_loan_settlement.dart
 import 'package:omni_lar/features/p2p/presentation/cubit/p2p_cubit.dart';
 import 'package:omni_lar/features/p2p/presentation/widgets/cycle_loan_settlement_sheet.dart';
 import 'package:omni_lar/features/settlement/data/settlement_summary_codec.dart';
+import 'package:omni_lar/features/settlement/domain/entities/member_net_balance.dart';
 import 'package:omni_lar/features/settlement/domain/entities/settlement_summary.dart';
 import 'package:omni_lar/features/settlement/domain/services/global_clearing_engine.dart';
 
@@ -398,4 +399,47 @@ void main() {
       expect(await cubit.reversePayment('p2'), contains('já foi fechado'));
     });
   });
+
+  group('Aporte acima da meta com boletos pagos do bolso', () {
+    MemberNetBalance balance(String id, {required int due, required int paid, int outOfPocket = 0}) =>
+        MemberNetBalance(
+          memberId: id,
+          memberName: id,
+          contributionDue: Money(due),
+          contributionPaid: Money(paid),
+          outOfPocketExpenses: Money(outOfPocket),
+          p2pLentDue: const Money.zero(),
+          p2pBorrowedDue: const Money.zero(),
+        );
+
+    test('Boleto pago do bolso conta como aporte (dez/2026: Cris)', () {
+      final excess = CycleLoanSettlement.contributionExcess([
+        balance('cris', due: 134250, paid: 187124, outOfPocket: 92657),
+        balance('kel', due: 219395, paid: 260146),
+      ]);
+      expect(excess['cris'], const Money(145531));
+      expect(excess['kel'], const Money(40751));
+    });
+
+    test('Nunca passa do aporte livre nem fica negativo', () {
+      final excess = CycleLoanSettlement.contributionExcess([
+        balance('a', due: 10000, paid: 5000, outOfPocket: 50000),
+        balance('b', due: 10000, paid: 5000, outOfPocket: 1000),
+      ]);
+      expect(excess['a'], const Money(5000));
+      expect(excess['b'], const Money.zero());
+    });
+  
+    test('Fechamento só registra o aporte que falta depois dos boletos', () {
+      // Depois de baixar os empréstimos pelo aporte, sobra 425,83 de aporte livre
+      final cris = balance('cris', due: 134250, paid: 42583, outOfPocket: 92657);
+      expect(cris.pendingContribution, const Money(91667));
+      expect(cris.contributionMissingAfterOutOfPocket, const Money.zero());
+      expect(cris.netBalance, const Money(990));
+      expect(
+        balance('bia', due: 100000, paid: 60000, outOfPocket: 10000).contributionMissingAfterOutOfPocket,
+        const Money(30000),
+      );
+    });
+});
 }

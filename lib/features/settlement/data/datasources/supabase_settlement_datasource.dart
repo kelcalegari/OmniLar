@@ -307,15 +307,15 @@ class SupabaseSettlementDataSource implements SettlementDataSource {
       });
     }
 
-    // 2. Aportes compensatórios no Caixa da Casa
+    // 2. Aportes compensatórios no Caixa da Casa. Conta da casa paga do bolso
+    // (boleto na conta do morador) já vale como aporte: não vira aporte novo,
+    // senão o Fôlego do ciclo fechado ganharia um dinheiro que não entrou.
     final contributions = [
       for (final balance in summary.memberBalances)
-        if (_isUuid(balance.memberId) &&
-            balance.contributionDue.cents > balance.contributionPaid.cents)
+        if (_isUuid(balance.memberId) && balance.contributionMissingAfterOutOfPocket.cents > 0)
           {
             'member_id': balance.memberId,
-            'amount_cents':
-                balance.contributionDue.cents - balance.contributionPaid.cents,
+            'amount_cents': balance.contributionMissingAfterOutOfPocket.cents,
           },
     ];
 
