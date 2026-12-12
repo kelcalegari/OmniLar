@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -88,10 +86,7 @@ class _CycleLoanSettlementSheetState extends State<CycleLoanSettlementSheet> {
     if (summary.status == SettlementStatus.settled) {
       throw StateError('Este ciclo já foi fechado.');
     }
-    return {
-      for (final b in summary.memberBalances)
-        b.memberId: Money(math.max(0, b.contributionPaid.cents - b.contributionDue.cents)),
-    };
+    return CycleLoanSettlement.contributionExcess(summary.memberBalances);
   }
 
   Future<void> _selectSource(CycleLoanSource source) async {
@@ -316,7 +311,7 @@ class _CycleLoanSettlementSheetState extends State<CycleLoanSettlementSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Só empréstimos com o Caixa, até o aporte acima da meta de hoje. Se a meta subir até o fechamento, a diferença vira aporte a pagar.',
+            'Só empréstimos com o Caixa, até o que cada um pagou acima da meta de hoje (aporte e contas da casa pagas do bolso). Se a meta subir até o fechamento, a diferença vira aporte a pagar.',
             style: TextStyle(fontSize: 11),
           ),
           for (final id in borrowers)
