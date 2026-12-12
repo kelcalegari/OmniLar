@@ -21,6 +21,7 @@ import 'features/auth/domain/repositories/auth_repository.dart';
 import 'features/notifications/data/push/push_service.dart';
 import 'features/notifications/presentation/cubit/notifications_cubit.dart';
 import 'core/offline/offline_banner.dart';
+import 'features/legal/storage_notice/storage_notice_banner.dart';
 import 'core/widgets/search_shortcut.dart';
 
 Future<void> _bootstrapApp() async {
@@ -165,7 +166,10 @@ class OmniLarApp extends StatelessWidget {
               locale: const Locale('pt', 'BR'),
               routerConfig: AppRouter.router,
               builder: (context, child) => SearchShortcut.listener(
-                child: OfflineBanner(child: child ?? const SizedBox.shrink()),
+                child: StorageNoticeBanner(
+                  onLearnMore: () => AppRouter.router.push('/privacidade'),
+                  child: OfflineBanner(child: child ?? const SizedBox.shrink()),
+                ),
               ),
             );
           },
