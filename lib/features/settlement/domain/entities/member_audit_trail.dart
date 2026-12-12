@@ -108,6 +108,10 @@ class MemberAuditTrail {
   /// Aporte acima da meta usado para abater empréstimos com o Caixa da Casa.
   final Money contributionExcessApplied;
 
+  /// Parte do aporte do ciclo que já baixou empréstimos com o Caixa antes do
+  /// fechamento (0127). Já está descontada de [contributionPaid].
+  final Money contributionUsedForLoans;
+
   /// Parcelas de empréstimos/acordos pagas pelo morador durante este ciclo
   final List<P2PInstallmentAudit> p2pPaidInCycle;
 
@@ -136,6 +140,7 @@ class MemberAuditTrail {
     required this.netBalance,
     this.contributionRefund = const Money.zero(),
     this.contributionExcessApplied = const Money.zero(),
+    this.contributionUsedForLoans = const Money.zero(),
     this.p2pPaidInCycle = const [],
     this.p2pReceivedInCycle = const [],
     this.p2pPaidInCycleTotal = const Money.zero(),

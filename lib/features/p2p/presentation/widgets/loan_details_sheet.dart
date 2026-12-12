@@ -510,7 +510,11 @@ class LoanDetailsSheet extends StatelessWidget {
         ],
         const SizedBox(height: 8),
         // A chave muda a cada abatimento para o histórico ser recarregado.
-        _PaymentHistory(key: ValueKey('${loan.id}_${loan.totalPaidAmount.cents}'), loan: loan),
+        _PaymentHistory(
+          key: ValueKey('${loan.id}_${loan.totalPaidAmount.cents}'),
+          loan: loan,
+          canReverse: _canRegisterPayment(context),
+        ),
       ],
     );
   }
@@ -820,6 +824,15 @@ class LoanDetailsSheet extends StatelessWidget {
               },
             ),
           ),
+          if (loan.totalPaidAmount.cents > 0) ...[
+            const SizedBox(height: 8),
+            // A chave muda a cada pagamento ou estorno para o histórico ser recarregado.
+            _PaymentHistory(
+              key: ValueKey('${loan.id}_${loan.totalPaidAmount.cents}_hist'),
+              loan: loan,
+              canReverse: canRegisterPayment,
+            ),
+          ],
           if (canRegisterPayment && !isPaid && !isForgiven && loan.remainingAmount.cents > 0) ...[
             const SizedBox(height: 12),
             SizedBox(
@@ -874,23 +887,75 @@ class LoanDetailsSheet extends StatelessWidget {
   }
 }
 
-/// Histórico de abatimentos de um empréstimo sem prazo.
+/// Histórico de pagamentos do empréstimo, com o estorno (0128).
 class _PaymentHistory extends StatefulWidget {
   final P2PLoan loan;
 
-  const _PaymentHistory({super.key, required this.loan});
+  /// Quem vê pode pedir o estorno (o banco ainda confere ciclo e permissão).
+  final bool canReverse;
+
+  const _PaymentHistory({super.key, required this.loan, this.canReverse = false});
 
   @override
   State<_PaymentHistory> createState() => _PaymentHistoryState();
 }
 
 class _PaymentHistoryState extends State<_PaymentHistory> {
-  late final Future<List<P2PPaymentRecord>> _future;
+  late Future<List<P2PPaymentRecord>> _future;
+  bool _reversing = false;
 
   @override
   void initState() {
     super.initState();
     _future = sl<P2PRepository>().getLoanPayments(widget.loan.id);
+  }
+
+  Future<void> _reverse(P2PPaymentRecord record) async {
+    final dateFmt = DateFormat('dd/MM/yyyy');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Estornar pagamento?'),
+        content: Text(
+          'O pagamento de ${record.amount.format()} em ${dateFmt.format(record.paidAt)} deixa de valer. '
+          'A parcela volta a ficar em aberto e entra de novo no fechamento'
+          '${record.fromContribution ? ', e o valor volta a contar como aporte' : ''}. '
+          'O registro do pagamento continua no histórico, marcado como estornado.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.debtRed),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Estornar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _reversing = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await context.read<P2PCubit>().reversePayment(record.paymentId!);
+    if (!mounted) return;
+    setState(() {
+      _reversing = false;
+      _future = sl<P2PRepository>().getLoanPayments(widget.loan.id);
+    });
+    if (error == null) {
+      try {
+        context.read<FinanceCubit>().loadCycleData();
+      } catch (_) {}
+      messenger.showSnackBar(SnackBar(content: Text('Pagamento de ${record.amount.format()} estornado.')));
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Não foi possível estornar'),
+        content: Text(error),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      ),
+    );
   }
 
   @override
@@ -908,32 +973,65 @@ class _PaymentHistoryState extends State<_PaymentHistory> {
           );
         }
         if (snapshot.hasError) {
-          return Text('Não foi possível carregar o histórico de abatimentos.', style: theme.textTheme.bodySmall);
+          return Text('Não foi possível carregar o histórico de pagamentos.', style: theme.textTheme.bodySmall);
         }
 
         final records = snapshot.data ?? const <P2PPaymentRecord>[];
         // Abatimentos informados no cadastro (anteriores ao app) não têm registro individual.
-        final recordedCents = records.fold<int>(0, (acc, r) => acc + r.amount.cents);
+        final recordedCents = records.where((r) => !r.reversed).fold<int>(0, (acc, r) => acc + r.amount.cents);
         final priorCents = widget.loan.totalPaidAmount.cents - recordedCents;
 
         if (records.isEmpty && priorCents <= 0) {
-          return Text('Nenhum abatimento registrado ainda.', style: theme.textTheme.bodySmall);
+          return Text('Nenhum pagamento registrado ainda.', style: theme.textTheme.bodySmall);
         }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Histórico de abatimentos',
+              'Histórico de pagamentos',
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
-            for (final r in records)
-              _row(theme, dateFmt.format(r.paidAt), r.amount),
+            for (final r in records) _recordRow(theme, dateFmt, r),
             if (priorCents > 0) _row(theme, 'Antes do registro', Money(priorCents)),
           ],
         );
       },
+    );
+  }
+
+  Widget _recordRow(ThemeData theme, DateFormat dateFmt, P2PPaymentRecord r) {
+    final tags = [
+      if (r.isFromCycleClosing) 'no fechamento',
+      if (r.fromContribution) 'pelo aporte',
+      if (r.reversed) 'estornado',
+    ];
+    final label = tags.isEmpty ? dateFmt.format(r.paidAt) : '${dateFmt.format(r.paidAt)} • ${tags.join(' • ')}';
+    return Padding(
+      key: ValueKey('payment_${r.paymentId ?? r.paidAt.toIso8601String()}'),
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: theme.textTheme.bodySmall)),
+          Text(
+            r.amount.format(),
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: r.reversed ? Colors.grey : AppColors.creditGreen,
+              decoration: r.reversed ? TextDecoration.lineThrough : null,
+            ),
+          ),
+          if (widget.canReverse && r.canReverse)
+            IconButton(
+              key: ValueKey('reverse_${r.paymentId}'),
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Estornar pagamento',
+              icon: const Icon(Icons.undo_rounded, size: 18, color: AppColors.debtRed),
+              onPressed: _reversing ? null : () => _reverse(r),
+            ),
+        ],
+      ),
     );
   }
 

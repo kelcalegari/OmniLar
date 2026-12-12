@@ -1,3 +1,5 @@
+import '../../../../core/domain/value_objects/financial_cycle.dart';
+import '../../domain/services/cycle_loan_settlement.dart';
 import '../../domain/entities/p2p_loan.dart';
 import '../../domain/entities/p2p_payment_record.dart';
 import '../../../../core/domain/value_objects/money.dart';
@@ -10,6 +12,10 @@ abstract class P2PDataSource {
 
   /// Abate [amount] do empréstimo, distribuindo das parcelas mais antigas para as mais novas.
   Future<void> payLoan(String loanId, Money amount, {String? vaultId});
+
+  /// Baixa de uma vez as parcelas que o Fechamento do Ciclo cobraria (0127).
+  /// [source] diz se o dinheiro veio à parte ou já estava no aporte do ciclo.
+  Future<void> settleCycleLoans(FinancialCycle cycle, List<CycleLoanItem> items, CycleLoanSource source);
 
   /// Define se as parcelas são cobradas no Fechamento do Ciclo.
   Future<void> setSettleInCycle(String loanId, bool settleInCycle);
@@ -29,4 +35,8 @@ abstract class P2PDataSource {
 
   /// Histórico de pagamentos/abatimentos registrados para o empréstimo (mais recente primeiro).
   Future<List<P2PPaymentRecord>> getLoanPayments(String loanId);
+
+  /// Estorna um pagamento do empréstimo (0128): a parcela volta a ficar em
+  /// aberto e o que foi para uma Caixinha sai dela.
+  Future<void> reversePayment(String paymentId);
 }

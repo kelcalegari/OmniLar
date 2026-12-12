@@ -5,6 +5,9 @@ import '../../domain/entities/p2p_loan.dart';
 import '../../../../core/domain/value_objects/money.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import 'p2p_state.dart';
+import '../../../../core/domain/value_objects/financial_cycle.dart';
+import '../../../../core/errors/failures.dart';
+import '../../domain/services/cycle_loan_settlement.dart';
 
 class P2PCubit extends Cubit<P2PState> {
   final P2PRepository _repository;
@@ -152,6 +155,29 @@ class P2PCubit extends Cubit<P2PState> {
         errorMessage: 'Erro ao registrar abatimento: $e',
       ));
       return false;
+    }
+  }
+
+  /// Baixa as parcelas do ciclo escolhidas (0127). Devolve a mensagem de erro,
+  /// ou null quando deu certo.
+  Future<String?> settleCycleLoans(FinancialCycle cycle, List<CycleLoanItem> items, CycleLoanSource source) async {
+    try {
+      await _repository.settleCycleLoans(cycle, items, source);
+      await loadLoans();
+      return null;
+    } catch (e) {
+      return e is Failure ? e.message : '$e';
+    }
+  }
+
+  /// Estorna um pagamento (0128). Devolve a mensagem de erro, ou null.
+  Future<String?> reversePayment(String paymentId) async {
+    try {
+      await _repository.reversePayment(paymentId);
+      await loadLoans();
+      return null;
+    } catch (e) {
+      return e is Failure ? e.message : '$e';
     }
   }
 

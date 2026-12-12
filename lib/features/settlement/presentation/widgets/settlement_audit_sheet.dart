@@ -65,6 +65,11 @@ class _SettlementAuditSheetState extends State<SettlementAuditSheet> {
     buffer.writeln(
       '  (-) Aporte Pendente da Casa: ${audit.pendingContribution.formatted} (Meta: ${audit.contributionDue.formatted} | Pago: ${audit.contributionPaid.formatted})',
     );
+    if (audit.contributionUsedForLoans.cents > 0) {
+      buffer.writeln(
+        '  (i) Aporte que já baixou empréstimos com a Casa (fora do Pago): ${audit.contributionUsedForLoans.formatted}',
+      );
+    }
     if (audit.contributionRefund.cents > 0) {
       buffer.writeln(
         '  (+) Devolução da Sobra (já aportada): ${audit.contributionRefund.formatted}',
@@ -465,6 +470,13 @@ class _SettlementAuditSheetState extends State<SettlementAuditSheet> {
             label: 'Aporte Pendente (Meta menos o já pago)',
             value: '-${audit.pendingContribution.formatted}',
           ),
+          if (audit.contributionUsedForLoans.cents > 0)
+            _buildEquationLine(
+              icon: Icons.info_outline_rounded,
+              iconColor: Colors.grey,
+              label: 'Aporte que já baixou empréstimos com a Casa (fora do pago)',
+              value: audit.contributionUsedForLoans.formatted,
+            ),
           if (audit.contributionRefund.cents > 0)
             _buildEquationLine(
               icon: Icons.add_circle_outline_rounded,

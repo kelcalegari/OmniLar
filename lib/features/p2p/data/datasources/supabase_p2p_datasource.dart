@@ -1,3 +1,5 @@
+import '../../../../core/domain/value_objects/financial_cycle.dart';
+import '../../domain/services/cycle_loan_settlement.dart';
 import 'p2p_loan_payload.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/domain/value_objects/money.dart';
@@ -256,6 +258,11 @@ class SupabaseP2PDataSource implements P2PDataSource {
   @override
   Future<List<P2PPaymentRecord>> getLoanPayments(String loanId) async {
     try {
+      return await _loanPaymentsByPayment(loanId);
+    } catch (_) {
+      // Banco antes da 0128: só valor e data de cada alocação
+    }
+    try {
       final rows = await client
           .from('payment_allocations')
           .select('allocated_cents, created_at, p2p_installments!inner(loan_id)')
@@ -271,6 +278,37 @@ class SupabaseP2PDataSource implements P2PDataSource {
     } catch (e) {
       throw ServerFailure('Erro ao carregar histórico de pagamentos P2P: $e');
     }
+  }
+
+  /// Um registro por pagamento (somando as parcelas que ele abateu), com o
+  /// estorno (0128) e a baixa pelo aporte (0127).
+  Future<List<P2PPaymentRecord>> _loanPaymentsByPayment(String loanId) async {
+    final rows = await client
+        .from('payment_allocations')
+        .select(
+          'payment_id, allocated_cents, created_at, p2p_installments!inner(loan_id), '
+          'payments!inner(id, notes, contribution_cycle_start, payment_reversals(id))',
+        )
+        .eq('p2p_installments.loan_id', loanId)
+        .order('created_at', ascending: false);
+
+    final byPayment = <String, P2PPaymentRecord>{};
+    for (final r in rows) {
+      final paymentId = r['payment_id'] as String;
+      final payment = (r['payments'] as Map?) ?? const {};
+      final reversals = payment['payment_reversals'];
+      final cents = (r['allocated_cents'] as int?) ?? 0;
+      final previous = byPayment[paymentId];
+      byPayment[paymentId] = P2PPaymentRecord(
+        amount: Money((previous?.amount.cents ?? 0) + cents),
+        paidAt: previous?.paidAt ?? DateTime.parse(r['created_at'] as String).toLocal(),
+        paymentId: paymentId,
+        notes: payment['notes'] as String?,
+        reversed: reversals is List ? reversals.isNotEmpty : reversals != null,
+        fromContribution: payment['contribution_cycle_start'] != null,
+      );
+    }
+    return byPayment.values.toList();
   }
 
   @override
@@ -292,6 +330,37 @@ class SupabaseP2PDataSource implements P2PDataSource {
       });
     } catch (e) {
       throw ServerFailure('Erro ao registrar abatimento do empréstimo P2P: $e');
+    }
+  }
+
+  @override
+  Future<void> settleCycleLoans(FinancialCycle cycle, List<CycleLoanItem> items, CycleLoanSource source) async {
+    String dateOnly(DateTime d) => d.toIso8601String().split('T')[0];
+    try {
+      // Tudo numa transação: ou todas as parcelas são baixadas, ou nenhuma
+      await client.rpc('settle_cycle_loans', params: {
+        'p_house_id': _houseId,
+        'p_cycle_start': dateOnly(cycle.startDate),
+        'p_cycle_end': dateOnly(cycle.endDate),
+        'p_installments': [
+          for (final item in items)
+            {'installment_id': item.installment.id, 'amount_cents': item.amount.cents},
+        ],
+        'p_from_contribution': source == CycleLoanSource.contribution,
+      });
+    } catch (e) {
+      if (e is PostgrestException) throw ServerFailure(e.message);
+      throw ServerFailure('Erro ao baixar os empréstimos do ciclo: $e');
+    }
+  }
+
+  @override
+  Future<void> reversePayment(String paymentId) async {
+    try {
+      await client.rpc('reverse_p2p_payment', params: {'p_payment_id': paymentId});
+    } catch (e) {
+      if (e is PostgrestException) throw ServerFailure(e.message);
+      throw ServerFailure('Erro ao estornar o pagamento: $e');
     }
   }
 

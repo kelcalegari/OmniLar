@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:omni_lar/core/domain/value_objects/financial_cycle.dart';
 import 'package:omni_lar/core/domain/value_objects/money.dart';
+import 'package:omni_lar/features/p2p/domain/services/cycle_loan_settlement.dart';
 import 'package:omni_lar/features/auth/domain/entities/user_profile.dart';
 import 'package:omni_lar/features/auth/domain/repositories/auth_repository.dart';
 import 'package:omni_lar/features/p2p/domain/entities/p2p_loan.dart';
@@ -34,6 +36,12 @@ class MockP2PRepoForTest implements P2PRepository {
 
   @override
   Future<void> payLoan(String loanId, Money amount, {String? vaultId}) async {}
+
+  @override
+  Future<void> reversePayment(String paymentId) async {}
+
+  @override
+  Future<void> settleCycleLoans(FinancialCycle cycle, List<CycleLoanItem> items, CycleLoanSource source) async {}
 
   @override
   Future<void> setSettleInCycle(String loanId, bool settleInCycle) async {}
