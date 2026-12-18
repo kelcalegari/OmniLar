@@ -333,6 +333,8 @@ void main() {
         expect(transfer.toMemberId, equals('member_cris'));
         expect(transfer.amount.cents, equals(5000));
         expect(transfer.pixKey, equals('cris.chave.pix@banco.com'));
+        // Titular usado no Pix copia-e-cola
+        expect(transfer.pixReceiverName, equals('Cris'));
       },
     );
 
@@ -401,6 +403,8 @@ void main() {
         expect(transfer.amount.cents, equals(10000)); // R$ 100,00
         expect(transfer.pixKey, equals('caixa.casa@banco.com'));
         expect(transfer.toMemberName, contains('Caixa da Casa'));
+        // No copia-e-cola vai só o titular da chave, sem o "Caixa da Casa (...)"
+        expect(transfer.pixReceiverName, equals('Caixa Nossa Casa'));
       },
     );
 

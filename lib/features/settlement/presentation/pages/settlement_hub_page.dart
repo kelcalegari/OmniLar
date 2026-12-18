@@ -27,6 +27,7 @@ import '../cubit/settlement_cubit.dart';
 import '../cubit/settlement_state.dart';
 import '../widgets/settlement_audit_sheet.dart';
 import '../widgets/partial_payment_dialog.dart';
+import '../widgets/pix_copy_paste_sheet.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../finance/presentation/cubit/finance_cubit.dart';
 import '../../../p2p/domain/entities/p2p_loan.dart';
@@ -1921,6 +1922,29 @@ class _SettlementHubContent extends StatelessWidget {
                     const SizedBox(width: 4),
                   ],
                   if (transfer.pixKey != null) ...[
+                    TextButton.icon(
+                      key: Key('pix_qr_${transfer.id}'),
+                      onPressed: () => PixCopyPasteSheet.show(
+                        context,
+                        pixKey: transfer.pixKey!,
+                        receiverName: transfer.pixReceiverName ?? transfer.toMemberName,
+                        // Pagamento parcial: o Pix sai com o valor pago agora
+                        amount: isPartial ? resolution.amountPaid : transfer.amount,
+                      ),
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 14),
+                      label: const Text(
+                        'Pix copia e cola',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
                     TextButton.icon(
                       onPressed: () {
                         copyWithFeedback(
