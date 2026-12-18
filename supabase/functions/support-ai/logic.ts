@@ -1,0 +1,184 @@
+/**
+ * Regras puras da IA do suporte (sem rede), para testar com `deno test`.
+ */
+import { maskSensitiveData } from '../_shared/mask.ts';
+import { SUPPORT_KNOWLEDGE } from './knowledge.ts';
+
+export type SupportKind = 'bug' | 'melhoria' | 'funcionalidade' | 'duvida';
+export const SUPPORT_KINDS: SupportKind[] = ['bug', 'melhoria', 'funcionalidade', 'duvida'];
+
+export interface SupportLogEntry {
+  t?: string;
+  l?: string;
+  c?: string;
+  m?: string;
+}
+
+export interface SupportMessageRow {
+  author_kind: 'user' | 'staff' | 'ai';
+  body: string;
+  created_at?: string;
+  attachment_path?: string | null;
+}
+
+/** Limites diários por pessoa (a cota do Gemini é do app, não da casa). */
+export const DAILY_LIMITS = { suggest: 40, answer: 15, analyze: 200 } as const;
+
+/**
+ * Limpeza antes de mandar texto à IA: além de CPF e cartão (mask.ts),
+ * tira e-mails, tokens (JWT, Bearer, chaves) e telefones.
+ */
+export function maskSupportText(text: string): string {
+  if (!text) return '';
+  return maskSensitiveData(text)
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[token]')
+    .replace(/\b(Bearer|apikey|api_key|access_token|refresh_token|token|key)\s*[:=]?\s*[A-Za-z0-9._\-]{16,}/gi, '$1 [token]')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[e-mail]')
+    .replace(/\(\d{2}\)\s?9?\d{4}-?\d{4}\b|\b\d{2}\s9?\d{4}-\d{4}\b/g, '[telefone]');
+}
+
+/** Registros em texto compacto, dos mais recentes, até [maxChars]. */
+export function formatLogs(entries: SupportLogEntry[], maxChars = 30000): string {
+  const lines: string[] = [];
+  let size = 0;
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i] ?? {};
+    const line = `${e.t ?? '?'} [${(e.l ?? 'info').toUpperCase()}] ${e.c ?? ''}: ${maskSupportText(String(e.m ?? ''))}`;
+    if (size + line.length + 1 > maxChars) {
+      lines.push(`... (${i + 1} registros mais antigos omitidos)`);
+      break;
+    }
+    lines.push(line);
+    size += line.length + 1;
+  }
+  return lines.reverse().join('\n');
+}
+
+export function formatConversation(messages: SupportMessageRow[], maxChars = 12000): string {
+  const who = { user: 'USUÁRIO', staff: 'SUPORTE', ai: 'RESPOSTA AUTOMÁTICA' } as const;
+  const text = messages
+    .map((m) =>
+      `${who[m.author_kind] ?? 'USUÁRIO'}: ${maskSupportText(m.body)}${m.attachment_path ? ' [anexou um print de tela]' : ''}`
+    )
+    .join('\n\n');
+  return text.length > maxChars ? text.slice(text.length - maxChars) : text;
+}
+
+// ------------------------------------------------------------------ Sugestão
+export interface SuggestResult {
+  kind: SupportKind;
+  title: string;
+  similarTicketIds: string[];
+}
+
+export function buildSuggestPrompt(text: string, ownTickets: { id: string; title: string; kind: string }[]): string {
+  const list = ownTickets.length
+    ? ownTickets.map((t) => `- id=${t.id} | ${t.kind} | ${maskSupportText(t.title)}`).join('\n')
+    : '(nenhum)';
+  return `Você classifica chamados de suporte do app Omni Lar (pt-BR).
+Tipos: "bug" (algo quebrado ou errado), "melhoria" (melhorar algo que já existe),
+"funcionalidade" (pedir algo novo), "duvida" (como usar).
+
+Texto do usuário:
+"""${maskSupportText(text).slice(0, 4000)}"""
+
+Chamados ainda abertos deste mesmo usuário:
+${list}
+
+Responda só JSON: {"kind": "...", "title": "título curto de até 80 caracteres, sem ponto final",
+"similarTicketIds": ["ids da lista acima que tratam do MESMO assunto; vazio se nenhum"]}`;
+}
+
+export function normalizeSuggest(raw: unknown, allowedIds: string[]): SuggestResult {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const kind = SUPPORT_KINDS.includes(r.kind as SupportKind) ? (r.kind as SupportKind) : 'duvida';
+  const title = String(r.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const ids = Array.isArray(r.similarTicketIds) ? r.similarTicketIds.map(String) : [];
+  return { kind, title, similarTicketIds: ids.filter((id) => allowedIds.includes(id)).slice(0, 3) };
+}
+
+// ------------------------------------------------------- Resposta automática
+export interface AnswerResult {
+  answer: string;
+  confident: boolean;
+}
+
+export const ANSWER_SYSTEM = `Você é a resposta automática do suporte do app Omni Lar.
+Responda em português do Brasil, em tom simples e cordial, em no máximo 8 linhas,
+usando SÓ as informações da base de conhecimento abaixo. Indique o caminho nas telas
+quando souber (ex.: Ajustes › Casa). Não invente telas, botões ou funções.
+Se a base não responder a dúvida com segurança, diga que a equipe vai responder
+em breve e marque confident=false. Nunca peça senha, código ou dados bancários.
+Responda só JSON: {"answer": "texto", "confident": true|false}
+
+${SUPPORT_KNOWLEDGE}`;
+
+export function normalizeAnswer(raw: unknown): AnswerResult | null {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const answer = String(r.answer ?? '').trim();
+  if (!answer) return null;
+  return { answer: answer.slice(0, 3000), confident: r.confident === true };
+}
+
+/** Texto gravado na conversa: deixa claro que é automático. */
+export function aiMessageBody(result: AnswerResult): string {
+  const tail = result.confident
+    ? 'Se isso não resolver, responda aqui que a equipe continua com você.'
+    : 'A equipe do Omni Lar vai olhar o seu chamado e responder aqui.';
+  return `${result.answer}\n\n${tail}`;
+}
+
+// ------------------------------------------------------------ Análise (admin)
+export interface AnalyzeResult {
+  summary: string;
+  probableCause: string;
+  evidence: string[];
+  nextSteps: string[];
+  draftReply: string;
+}
+
+export const ANALYZE_SYSTEM = `Você ajuda o desenvolvedor do app Omni Lar (Flutter + Supabase) a atender chamados.
+Leia a conversa e os registros técnicos do aparelho (os mais recentes por último; erros
+marcados com [ERROR]) e responda em português do Brasil, de forma objetiva.
+Em "evidence" cite as linhas de registro que sustentam a causa (com horário).
+Em "draftReply" escreva uma resposta curta e cordial para o usuário, sem jargão técnico,
+sem prometer prazo. Se faltar informação, diga o que perguntar.
+Responda só JSON: {"summary": "...", "probableCause": "...", "evidence": ["..."],
+"nextSteps": ["..."], "draftReply": "..."}
+
+Contexto do app (o que existe para o usuário):
+${SUPPORT_KNOWLEDGE}`;
+
+export function buildAnalyzePrompt(params: {
+  kind: string;
+  title: string;
+  platform?: string | null;
+  device?: string | null;
+  appBuild?: string | null;
+  conversation: string;
+  logs: string;
+}): string {
+  return `Chamado: ${params.kind} | ${maskSupportText(params.title)}
+Aparelho: ${params.platform ?? '?'} | ${params.device ?? '?'} | build ${params.appBuild ?? '?'}
+
+CONVERSA:
+${params.conversation}
+
+REGISTROS TÉCNICOS:
+${params.logs || '(nenhum registro anexado)'}`;
+}
+
+function strList(v: unknown): string[] {
+  return Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, 10) : [];
+}
+
+export function normalizeAnalyze(raw: unknown): AnalyzeResult {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  return {
+    summary: String(r.summary ?? '').trim(),
+    probableCause: String(r.probableCause ?? '').trim(),
+    evidence: strList(r.evidence),
+    nextSteps: strList(r.nextSteps),
+    draftReply: String(r.draftReply ?? '').trim(),
+  };
+}

@@ -33,8 +33,8 @@ class AiConsent {
         icon: const Icon(Icons.auto_awesome_rounded),
         title: const Text('Leitura por inteligência artificial'),
         content: const Text(
-          'Para ler fotos e arquivos (notas, boletos, faturas e extratos) e para o Assistente entender o que você '
-          'escreve, o app envia o conteúdo para a IA do Google (Gemini). Fotos e PDFs vão inteiros; nada é guardado '
+          'Para ler fotos e arquivos (notas, boletos, faturas e extratos), para o Assistente entender o que você '
+          'escreve e para a resposta automática do suporte, o app envia o conteúdo para a IA do Google (Gemini). Fotos e PDFs vão inteiros; nada é guardado '
           'depois da leitura. Enquanto o app estiver em testes, o Google pode usar o conteúdo para melhorar os '
           'serviços dele. Você pode retirar a permissão em Ajustes › Assistente IA.',
         ),

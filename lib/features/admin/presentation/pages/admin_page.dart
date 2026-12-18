@@ -8,6 +8,7 @@ import '../../../../core/widgets/save_feedback.dart';
 import '../../domain/entities/account_access.dart';
 import '../../domain/entities/admin_models.dart';
 import '../cubit/admin_cubit.dart';
+import '../../../support/presentation/widgets/admin_support_tab.dart';
 import '../../../../core/widgets/search_shortcut.dart';
 
 String _day(DateTime? d) {
@@ -35,12 +36,12 @@ Color _statusColor(AccountStatus s) => switch (s) {
 /// Painel administrativo do Omni Lar (fase A do plano_painel_admin.md). Só
 /// aparece para quem administra o app; o banco confere de novo cada função.
 class AdminPage extends StatelessWidget {
-  /// Aba inicial: visao, contas, aprovacoes, configuracoes ou historico.
+  /// Aba inicial: visao, contas, aprovacoes, suporte, configuracoes ou historico.
   final String? initialTab;
 
   const AdminPage({super.key, this.initialTab});
 
-  static const tabs = ['visao', 'contas', 'aprovacoes', 'configuracoes', 'historico'];
+  static const tabs = ['visao', 'contas', 'aprovacoes', 'suporte', 'configuracoes', 'historico'];
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +87,7 @@ class _AdminView extends StatelessWidget {
                   const Tab(text: 'Visão geral'),
                   const Tab(text: 'Contas'),
                   Tab(text: state.pending.isEmpty ? 'Aprovações' : 'Aprovações (${state.pending.length})'),
+                  const Tab(text: 'Suporte'),
                   const Tab(text: 'Configurações'),
                   const Tab(text: 'Histórico'),
                 ],
@@ -100,6 +102,7 @@ class _AdminView extends StatelessWidget {
                     _OverviewTab(state: state),
                     _AccountsTab(state: state),
                     _ApprovalsTab(state: state),
+                    const AdminSupportTab(),
                     _SettingsTab(settings: state.settings ?? const AdminSettings(), planLimits: state.planLimits),
                     _AuditTab(entries: state.audit),
                   ],

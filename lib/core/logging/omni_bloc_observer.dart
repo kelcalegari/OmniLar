@@ -2,6 +2,8 @@ import 'package:clock/clock.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
+import 'app_log.dart';
+
 /// Observador global de Cubits e Blocs para capturar exceções não tratadas
 /// e transições de estado para erro, encaminhando-as ao Sentry.
 ///
@@ -18,6 +20,7 @@ class OmniBlocObserver extends BlocObserver {
   @override
   void onError(BlocBase bloc, Object error, StackTrace stackTrace) {
     super.onError(bloc, error, stackTrace);
+    AppLog.instance.error('bloc:${bloc.runtimeType}', error, stackTrace);
     _lastErrorBloc = bloc;
     _lastErrorTime = clock.now();
 
@@ -38,6 +41,8 @@ class OmniBlocObserver extends BlocObserver {
     final next = change.nextState;
     final typeName = next.runtimeType.toString();
     final isErrorState = typeName.endsWith('Error') || typeName.endsWith('Failure') || typeName.endsWith('Exception');
+
+    _recordForSupport(bloc, change.currentState, next, isErrorState);
 
     if (!isErrorState) return;
 
@@ -83,5 +88,36 @@ class OmniBlocObserver extends BlocObserver {
         });
       },
     );
+  }
+
+  /// Registro local para o suporte (AppLog): troca de tipo de estado e
+  /// mensagens de erro novas, como `errorMessage` em estados com status.
+  /// Fica só no aparelho até a pessoa anexar a um chamado.
+  static void _recordForSupport(BlocBase bloc, Object? previous, Object? next, bool isErrorState) {
+    final name = bloc.runtimeType.toString();
+    final nextType = describeState(next);
+    final previousError = _errorText(previous, includeMessage: isErrorState);
+    final nextError = _errorText(next, includeMessage: isErrorState);
+    if (isErrorState || (nextError != null && nextError != previousError)) {
+      AppLog.instance.warning('bloc:$name', '$nextType: ${nextError ?? 'estado de erro'}');
+    } else if (describeState(previous) != nextType) {
+      AppLog.instance.info('bloc:$name', '${describeState(previous)} → $nextType');
+    }
+  }
+
+  static String? _errorText(Object? state, {bool includeMessage = false}) {
+    if (state == null) return null;
+    final dynamic dyn = state;
+    for (final read in <String? Function()>[
+      () => dyn.errorMessage as String?,
+      () => dyn.error as String?,
+      if (includeMessage) () => dyn.message as String?,
+    ]) {
+      try {
+        final value = read();
+        if (value != null && value.isNotEmpty) return value;
+      } catch (_) {}
+    }
+    return null;
   }
 }

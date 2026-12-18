@@ -1659,6 +1659,13 @@ extension _SettingsSearch on _SettingsPageState {
         keywords: const ['logout', 'deslogar', 'trocar de conta'],
         action: () => _confirmSignOut(context),
       ),
+      _SearchEntry(
+        title: 'Ajuda e feedback',
+        where: 'Suporte',
+        icon: Icons.support_agent_rounded,
+        keywords: const ['ajuda', 'suporte', 'bug', 'erro', 'problema', 'sugestão', 'sugestao', 'dúvida', 'duvida', 'contato', 'feedback'],
+        action: () => context.push('/suporte'),
+      ),
       option(_SettingsGroup.account, 'E-mail de acesso', Icons.alternate_email_rounded, const [
         'email', 'e-mail', 'trocar email', 'login', 'conta', 'google',
       ]),
