@@ -10,12 +10,13 @@ import '../../../finance/domain/entities/contribution.dart';
 import '../../../finance/domain/entities/financial_cycle_summary.dart';
 import '../../../finance/domain/entities/house_expense.dart';
 import '../../../finance/domain/entities/house_member.dart';
+import '../../../settlement/domain/entities/member_audit_trail.dart';
 import '../entities/cycle_insights.dart';
 import '../entities/cycle_preview.dart';
 
 /// Prestação de contas do ciclo em PDF: resumo, gastos por categoria,
-/// aportes, fechamento por morador, quem pagou, empréstimos e a lista de
-/// despesas.
+/// aportes, fechamento por morador, rateio das despesas, quem pagou,
+/// empréstimos (posição e parcelas do fechamento) e a lista de despesas.
 ///
 /// Usa as fontes que todo leitor de PDF tem (Helvetica), que só cobrem o
 /// alfabeto latino: o texto passa por [_latin] antes de ir para a página.
@@ -26,6 +27,10 @@ class CycleReportPdf {
     final s = cycle.startDate;
     return 'omnilar_prestacao_de_contas_${s.year}-${s.month.toString().padLeft(2, '0')}-${s.day.toString().padLeft(2, '0')}.pdf';
   }
+
+  /// "10/10/2026 a 09/11/2026", para assunto de e-mail e afins.
+  static String periodLabel(FinancialCycle cycle) =>
+      '${_date(cycle.startDate)} a ${_date(cycle.endDate)}';
 
   static String _date(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
@@ -82,6 +87,7 @@ class CycleReportPdf {
     FinancialCycleSummary? summary,
     CyclePreview? preview,
     CycleInsights? insights,
+    Map<String, MemberAuditTrail> auditTrails = const {},
     required DateTime generatedAt,
   }) {
     final doc = pw.Document(
@@ -320,6 +326,13 @@ class CycleReportPdf {
           ];
         }(),
       ],
+      ..._shareSections(
+        members: members,
+        auditTrails: auditTrails,
+        heading: heading,
+        table: table,
+        small: small,
+      ),
       if (insights != null && insights.byPayer.isNotEmpty) ...[
         heading('Quem pagou as despesas'),
         table(
@@ -352,6 +365,7 @@ class CycleReportPdf {
           right: {1, 2, 3, 4},
         ),
       ],
+      ..._installmentSections(preview: preview, heading: heading, table: table),
       heading('Despesas do ciclo'),
       if (house.isEmpty)
         pw.Text(_latin('Nenhuma despesa no ciclo.'), style: small)
@@ -395,4 +409,175 @@ class CycleReportPdf {
     );
     return doc.save();
   }
+
+  /// Nome curto para a coluna de um morador no rateio.
+  static String _firstName(String name) {
+    final first = name.trim().split(RegExp(r'\s+')).first;
+    return first.isEmpty ? name : first;
+  }
+
+  static String _installment(P2PInstallmentAudit i) => i.totalInstallments > 1
+      ? '${i.installmentNumber}/${i.totalInstallments}'
+      : 'única';
+
+  /// Rateio: quanto de cada despesa coube a cada morador, com a mesma
+  /// memória de cálculo do Hub de Liquidação.
+  static List<pw.Widget> _shareSections({
+    required List<HouseMember> members,
+    required Map<String, MemberAuditTrail> auditTrails,
+    required pw.Widget Function(String) heading,
+    required pw.Widget Function(
+      List<String> headers,
+      List<List<String>> rows, {
+      Set<int> right,
+    })
+    table,
+    required pw.TextStyle small,
+  }) {
+    final trails = [for (final m in members) ?auditTrails[m.id]];
+    if (trails.every((t) => t.expenseShares.isEmpty)) return const [];
+
+    final widgets = <pw.Widget>[
+      heading('Rateio das despesas'),
+      table(
+        ['Morador', 'Despesas comuns', 'Itens pessoais', 'Parte no ciclo'],
+        [
+          for (final t in trails)
+            [
+              t.memberName,
+              _money(t.sharedHouseSharesTotal),
+              _money(t.personalItemsSharesTotal),
+              _money(
+                Money(
+                  t.sharedHouseSharesTotal.cents +
+                      t.personalItemsSharesTotal.cents,
+                ),
+              ),
+            ],
+        ],
+        right: {1, 2, 3},
+      ),
+    ];
+
+    // Detalhe por despesa: uma coluna por morador. Com muita gente a tabela
+    // não cabe na largura da página, e o resumo acima basta.
+    if (trails.length > 6) return widgets;
+
+    final rows = <String, _ShareRow>{};
+    for (final t in trails) {
+      for (final s in t.expenseShares) {
+        final row = rows.putIfAbsent(
+          '${s.expenseId}|${s.expenseTitle}',
+          () => _ShareRow(s.date, s.expenseTitle, s.totalExpenseAmount),
+        );
+        row.byMember[t.memberId] =
+            (row.byMember[t.memberId] ?? 0) + s.allocatedAmount.cents;
+        if (s.isPersonal) row.personal = true;
+      }
+    }
+    final ordered = rows.values.indexed.toList()
+      ..sort((a, b) {
+        final byDate = a.$2.date.compareTo(b.$2.date);
+        return byDate != 0 ? byDate : a.$1.compareTo(b.$1);
+      });
+    final hasPersonal = rows.values.any((r) => r.personal);
+
+    widgets.addAll([
+      pw.SizedBox(height: 6),
+      table(
+        [
+          'Data',
+          'Despesa',
+          'Valor',
+          for (final t in trails) _firstName(t.memberName),
+        ],
+        [
+          for (final (_, r) in ordered)
+            [
+              _date(r.date),
+              r.personal ? '${r.title} *' : r.title,
+              _money(r.total),
+              for (final t in trails)
+                r.byMember[t.memberId] == null
+                    ? '-'
+                    : _money(Money(r.byMember[t.memberId]!)),
+            ],
+        ],
+        right: {for (var i = 2; i < trails.length + 3; i++) i},
+      ),
+      if (hasPersonal)
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 3),
+          child: pw.Text(
+            _latin(
+              '* Inclui item pessoal, cobrado só de quem é o responsável.',
+            ),
+            style: small,
+          ),
+        ),
+    ]);
+    return widgets;
+  }
+
+  /// Parcelas de empréstimo cobradas neste fechamento e as já pagas no ciclo.
+  static List<pw.Widget> _installmentSections({
+    required CyclePreview? preview,
+    required pw.Widget Function(String) heading,
+    required pw.Widget Function(
+      List<String> headers,
+      List<List<String>> rows, {
+      Set<int> right,
+    })
+    table,
+  }) {
+    if (preview == null) return const [];
+    List<String> row(String payer, P2PInstallmentAudit i) => [
+      payer,
+      i.otherMemberName,
+      i.description,
+      _installment(i),
+      _date(i.dueDate),
+      _money(i.amount),
+    ];
+    const headers = [
+      'Quem paga',
+      'Para quem',
+      'Empréstimo',
+      'Parcela',
+      'Vencimento',
+      'Valor',
+    ];
+    final due = [
+      for (final m in preview.members)
+        for (final i in m.installmentsToPay) row(m.memberName, i),
+    ];
+    final paid = [
+      for (final m in preview.members)
+        for (final i in m.installmentsPaidInCycle) row(m.memberName, i),
+    ];
+    return [
+      if (due.isNotEmpty) ...[
+        heading(
+          preview.isSettled
+              ? 'Parcelas cobradas no fechamento'
+              : 'Parcelas a cobrar no fechamento',
+        ),
+        table(headers, due, right: {5}),
+      ],
+      if (paid.isNotEmpty) ...[
+        heading('Parcelas já pagas no ciclo'),
+        table(headers, paid, right: {5}),
+      ],
+    ];
+  }
+}
+
+class _ShareRow {
+  final DateTime date;
+  final String title;
+  final Money total;
+  final Map<String, int> byMember = {};
+  bool personal = false;
+
+  _ShareRow(this.date, this.title, this.total);
 }
