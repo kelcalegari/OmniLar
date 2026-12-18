@@ -12,6 +12,7 @@ import 'package:omni_lar/features/finance/domain/entities/split_rule.dart';
 import 'package:omni_lar/features/reports/domain/entities/cycle_insights.dart';
 import 'package:omni_lar/features/reports/domain/entities/cycle_preview.dart';
 import 'package:omni_lar/features/reports/domain/services/cycle_report_pdf.dart';
+import 'package:omni_lar/features/settlement/domain/entities/member_audit_trail.dart';
 
 void main() {
   final cycle = FinancialCycle(
@@ -89,20 +90,70 @@ void main() {
         preview: CyclePreview(
           cycle: cycle,
           isSettled: false,
-          members: const [
+          members: [
             MemberCyclePreview(
               memberId: 'm_bia',
               memberName: 'Bia',
-              contributionDue: Money(110000),
-              contributionPaid: Money.zero(),
-              outOfPocket: Money.zero(),
-              contributionRefund: Money.zero(),
-              p2pToPay: Money(5000),
-              p2pToReceive: Money.zero(),
-              net: Money(-115000),
+              contributionDue: const Money(110000),
+              contributionPaid: const Money.zero(),
+              outOfPocket: const Money.zero(),
+              contributionRefund: const Money.zero(),
+              p2pToPay: const Money(5000),
+              p2pToReceive: const Money.zero(),
+              net: const Money(-115000),
+              installmentsToPay: [
+                P2PInstallmentAudit(
+                  loanId: 'l1',
+                  description: 'Geladeira — acordo com o Lar',
+                  otherMemberId: 'house',
+                  otherMemberName: 'Caixa da Casa',
+                  installmentNumber: 2,
+                  totalInstallments: 10,
+                  amount: const Money(5000),
+                  dueDate: DateTime(2026, 11, 5),
+                  isReceivable: false,
+                ),
+              ],
             ),
           ],
         ),
+        auditTrails: {
+          for (final m in members)
+            m.id: MemberAuditTrail(
+              memberId: m.id,
+              memberName: m.name,
+              expenseShares: [
+                ExpenseShareAudit(
+                  expenseId: 'Aluguel',
+                  expenseTitle: 'Aluguel',
+                  totalExpenseAmount: const Money(150000),
+                  allocatedAmount: const Money(75000),
+                  ruleDescription: 'Rateio 50%',
+                  date: DateTime(2026, 10, 12),
+                ),
+                if (m.id == 'm_bia')
+                  ExpenseShareAudit(
+                    expenseId: 'Compra 1 — mercado',
+                    expenseTitle: 'Compra 1 — mercado',
+                    totalExpenseAmount: const Money(1001),
+                    allocatedAmount: const Money(1001),
+                    ruleDescription: 'Item pessoal exclusivo',
+                    date: DateTime(2026, 10, 12),
+                    isPersonal: true,
+                  ),
+              ],
+              contributionsMade: const [],
+              outOfPocketExpenses: const [],
+              p2pReceivables: const [],
+              p2pPayables: const [],
+              contributionDue: const Money(75000),
+              contributionPaid: const Money.zero(),
+              outOfPocketTotal: const Money.zero(),
+              p2pLentTotal: const Money.zero(),
+              p2pBorrowedTotal: const Money.zero(),
+              netBalance: const Money.zero(),
+            ),
+        },
         insights: const CycleInsights(
           hasPrevious: true,
           previousTotal: Money(90000),

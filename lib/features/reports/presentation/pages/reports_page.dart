@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -115,7 +116,9 @@ class _ReportsPageContent extends StatelessWidget {
             tooltip: 'Exportar relatório do ciclo',
             onSelected: (format) {
               final state = context.read<FinanceCubit>().state;
-              if (format == 'pdf') {
+              if (format == 'pdf_share') {
+                _shareReportPdf(context, state);
+              } else if (format == 'pdf') {
                 _exportReportPdf(context, state);
               } else {
                 _exportReportCsv(context, state);
@@ -123,10 +126,18 @@ class _ReportsPageContent extends StatelessWidget {
             },
             itemBuilder: (_) => const [
               PopupMenuItem(
+                value: 'pdf_share',
+                child: ListTile(
+                  leading: Icon(Icons.share_outlined),
+                  title: Text('Compartilhar prestação de contas (PDF)'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              PopupMenuItem(
                 value: 'pdf',
                 child: ListTile(
                   leading: Icon(Icons.picture_as_pdf_outlined),
-                  title: Text('Prestação de contas (PDF)'),
+                  title: Text('Salvar prestação de contas (PDF)'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
@@ -906,33 +917,41 @@ class _ReportsPageContent extends StatelessWidget {
     return saved == null ? 'Exportação cancelada.' : file;
   }
 
-  /// Salva a prestação de contas do ciclo em PDF, pelo mesmo caminho do CSV.
-  Future<void> _exportReportPdf(
-    BuildContext context,
-    FinanceState state,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
+  /// Monta a prestação de contas do ciclo que está na tela. A prévia, os
+  /// indicadores e a memória de cálculo só entram se forem desse ciclo.
+  Future<Uint8List> _buildReportPdf(BuildContext context, FinanceState state) {
     final reports = context.read<ReportsCubit>().state;
     final sameCycle = reports.preview?.cycle == state.currentCycle;
+    final sameSummary = reports.summary?.cycle == state.currentCycle;
     String houseName;
     try {
       houseName = sl<AuthRepository>().currentHouse?.name ?? 'Nossa casa';
     } catch (_) {
       houseName = 'Nossa casa';
     }
+    return const CycleReportPdf().build(
+      houseName: houseName,
+      cycle: state.currentCycle,
+      expenses: state.expenses,
+      categories: state.categories,
+      members: state.members,
+      contributions: state.contributions,
+      summary: state.summary,
+      preview: sameCycle ? reports.preview : null,
+      insights: sameCycle ? reports.insights : null,
+      auditTrails: sameSummary ? reports.summary!.auditTrails : const {},
+      generatedAt: clock.now(),
+    );
+  }
+
+  /// Salva a prestação de contas do ciclo em PDF, pelo mesmo caminho do CSV.
+  Future<void> _exportReportPdf(
+    BuildContext context,
+    FinanceState state,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      final bytes = await const CycleReportPdf().build(
-        houseName: houseName,
-        cycle: state.currentCycle,
-        expenses: state.expenses,
-        categories: state.categories,
-        members: state.members,
-        contributions: state.contributions,
-        summary: state.summary,
-        preview: sameCycle ? reports.preview : null,
-        insights: sameCycle ? reports.insights : null,
-        generatedAt: clock.now(),
-      );
+      final bytes = await _buildReportPdf(context, state);
       final saved = await FilePicker.saveFile(
         fileName: CycleReportPdf.fileNameFor(state.currentCycle),
         bytes: bytes,
@@ -956,6 +975,77 @@ class _ReportsPageContent extends StatelessWidget {
       messenger.showSnackBar(
         SnackBar(content: Text('Não foi possível gerar o PDF: $e')),
       );
+    }
+  }
+
+  /// Abre o compartilhamento do sistema (WhatsApp, e-mail, Drive...) com o
+  /// PDF. No navegador sem compartilhamento de arquivo o próprio plugin baixa
+  /// o PDF; onde o sistema não compartilha arquivo (Linux, Windows antigo),
+  /// cai no "Salvar".
+  Future<void> _shareReportPdf(BuildContext context, FinanceState state) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+    final Uint8List bytes;
+    try {
+      bytes = await _buildReportPdf(context, state);
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Não foi possível gerar o PDF: $e')),
+      );
+      return;
+    }
+    final cycle = state.currentCycle;
+    final fileName = CycleReportPdf.fileNameFor(cycle);
+    try {
+      final result = await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(bytes, mimeType: 'application/pdf', name: fileName),
+          ],
+          fileNameOverrides: [fileName],
+          title: 'Prestação de contas',
+          subject:
+              'Prestação de contas do ciclo ${CycleReportPdf.periodLabel(cycle)}',
+          sharePositionOrigin: origin,
+          downloadFallbackEnabled: true,
+        ),
+      );
+      if (kIsWeb && result.status == ShareResultStatus.unavailable) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Este navegador não compartilha arquivos: a prestação de contas foi baixada. Veja a pasta de downloads.',
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      try {
+        final saved = await FilePicker.saveFile(
+          fileName: fileName,
+          bytes: bytes,
+          mimeType: 'application/pdf',
+          dialogTitle: 'Salvar prestação de contas',
+          allowedExtensions: const ['pdf'],
+          type: FileType.custom,
+        );
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              saved == null
+                  ? 'Exportação cancelada.'
+                  : 'Este aparelho não compartilha arquivos daqui; a prestação de contas foi salva.',
+            ),
+          ),
+        );
+      } catch (e) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Não foi possível compartilhar o PDF: $e')),
+        );
+      }
     }
   }
 
