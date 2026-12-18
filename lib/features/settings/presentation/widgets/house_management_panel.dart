@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../auth/domain/entities/house.dart';
+import '../../../auth/presentation/cubit/archived_houses_cubit.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
 
@@ -42,8 +45,9 @@ class HouseManagementPanel extends StatelessWidget {
         icon: const Icon(Icons.archive_outlined, color: Colors.amber, size: 36),
         title: Text('Arquivar "${house.name}"?'),
         content: const Text(
-          'A casa sai da lista de todos os moradores, não só da sua. '
-          'Todo o livro-razão financeiro, lançamentos e histórico permanecem preservados.\n\n'
+          'A casa sai da lista de todos os moradores, não só da sua, e eles recebem um aviso. '
+          'Todo o livro-razão financeiro, lançamentos e histórico permanecem preservados, '
+          'e você pode desarquivar depois em Configurações.\n\n'
           'O app alternará automaticamente para outra de suas casas ativas.',
         ),
         actions: [
@@ -593,6 +597,82 @@ class _DeleteHouseModalState extends State<DeleteHouseModal> {
         ],
       ),
     ),
+    );
+  }
+}
+
+/// Casas arquivadas de que o usuário ainda é morador. Quem criou a casa pode
+/// desarquivá-la; os demais veem o que aconteceu (migration 0130).
+class ArchivedHousesPanel extends StatelessWidget {
+  const ArchivedHousesPanel({super.key});
+
+  Future<void> _unarchive(BuildContext context, House house) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final authCubit = sl<AuthCubit>();
+    final ok = await authCubit.unarchiveHouse(house.id);
+    await sl<ArchivedHousesCubit>().refresh(reloadHouses: true);
+    messenger.showSnackBar(
+      ok
+          ? SnackBar(content: Text('A casa "${house.name}" voltou para a lista de todos os moradores.'))
+          : SnackBar(
+              backgroundColor: AppColors.debtRed,
+              content: Text(authCubit.state.errorMessage ?? 'Não foi possível desarquivar a casa.'),
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<ArchivedHousesCubit, ArchivedHousesState>(
+      bloc: sl<ArchivedHousesCubit>(),
+      builder: (context, state) {
+        if (state.houses.isEmpty) return const SizedBox.shrink();
+        final userId = sl<AuthCubit>().state.user?.id;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return Card(
+          margin: EdgeInsets.zero,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Casas arquivadas', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 2),
+                Text(
+                  'Saíram da lista de todos os moradores. O histórico continua guardado.',
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                ),
+                const SizedBox(height: 8),
+                for (final house in state.houses)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.archive_outlined, color: Colors.amber.shade800),
+                    title: Text(house.name),
+                    subtitle: Text(
+                      house.createdBy == userId
+                          ? 'Você arquivou esta casa'
+                          : 'Arquivada por quem criou a casa',
+                    ),
+                    trailing: house.createdBy == userId
+                        ? TextButton(
+                            onPressed: () => _unarchive(context, house),
+                            child: const Text('Desarquivar'),
+                          )
+                        : const Icon(Icons.chevron_right_rounded),
+                    onTap: house.createdBy == userId
+                        ? null
+                        : () => context.push(Uri(path: '/casa-arquivada', queryParameters: {'id': house.id}).toString()),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

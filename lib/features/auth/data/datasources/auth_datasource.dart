@@ -121,4 +121,19 @@ abstract class AuthDataSource {
 
   /// Sai da casa (membro deixa a residência).
   Future<void> leaveHouse(String houseId);
+
+  /// Casas arquivadas de que o usuário ainda é morador (não aparecem na lista
+  /// de casas, mas o app avisa e mostra o que aconteceu).
+  Future<List<House>> getArchivedHouses();
+
+  /// Recarrega as casas ativas e, se a casa aberta saiu da lista (arquivada
+  /// por quem criou, por exemplo), passa para outra casa ativa ou para nenhuma.
+  /// Devolve a casa aberta depois disso.
+  Future<House?> reconcileCurrentHouse();
+
+  /// Avisos de casa arquivada que o usuário já viu neste aparelho.
+  Future<Set<String>> getSeenArchivedNotices();
+
+  /// Marca o aviso de casa arquivada como visto neste aparelho.
+  Future<void> markArchivedNoticeSeen(String noticeKey);
 }
