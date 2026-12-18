@@ -16,6 +16,8 @@ import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/confirm_email_page.dart';
 import '../../features/auth/presentation/pages/reset_password_page.dart';
 import '../../features/auth/presentation/pages/house_onboarding_page.dart';
+import '../../features/auth/presentation/cubit/archived_houses_cubit.dart';
+import '../../features/auth/presentation/pages/archived_house_page.dart';
 import '../../features/admin/presentation/cubit/account_access_cubit.dart';
 import '../../features/admin/presentation/pages/account_pending_page.dart';
 import '../../features/admin/presentation/pages/admin_page.dart';
@@ -74,6 +76,8 @@ class AppRouter {
       GoRouterRefreshStream(sl<AuthCubit>().stream),
       // Conta aprovada, recusada ou suspensa muda a rota na hora
       GoRouterRefreshStream(sl<AccountAccessCubit>().stream),
+      // Casa arquivada por quem criou abre o aviso na hora (migration 0130)
+      GoRouterRefreshStream(sl<ArchivedHousesCubit>().stream),
     ]),
     redirect: (context, state) {
       final authState = sl<AuthCubit>().state;
@@ -88,6 +92,7 @@ class AppRouter {
       final isAdmin = location == '/admin';
       final isLegalPage = location == '/termos' || location == '/privacidade';
       final isTermsGate = location == '/termos/aceite';
+      final isArchivedHouse = location == '/casa-arquivada';
 
       // Termos e Política: páginas públicas, abertas com ou sem login
       if (isLegalPage) return null;
@@ -148,6 +153,13 @@ class AppRouter {
       if (isAdmin) {
         return access.isAdmin ? null : '/casa';
       }
+
+      // 2.3. Quem criou a casa arquivou: mostra o que aconteceu antes de seguir
+      // (sem isso a casa só sumia da lista, sem aviso)
+      if (sl<ArchivedHousesCubit>().state.notice != null) {
+        return isArchivedHouse ? null : '/casa-arquivada';
+      }
+      if (isArchivedHouse) return null;
 
       // 3. Autenticado mas sem casa -> vai para /onboarding/house
       if (authState.isAuthenticated && !authState.hasHouse) {
@@ -298,6 +310,12 @@ class AppRouter {
           final initialTab = tabParam == 'invite' ? 1 : 0;
           return HouseOnboardingPage(allowBack: true, initialTab: initialTab);
         },
+      ),
+      GoRoute(
+        path: '/casa-arquivada',
+        name: 'archived_house',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ArchivedHousePage(houseId: state.uri.queryParameters['id']),
       ),
       GoRoute(
         path: '/notificacoes',

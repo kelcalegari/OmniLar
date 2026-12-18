@@ -240,6 +240,7 @@ extension _SettingsGroupViews on _SettingsPageState {
       _HouseLabelsBlock(financeState: financeState),
       _shoppingListsPanel(context, financeState),
       HouseManagementPanel(house: house),
+      const ArchivedHousesPanel(),
     ];
   }
 

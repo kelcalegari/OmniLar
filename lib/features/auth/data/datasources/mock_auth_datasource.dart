@@ -452,6 +452,46 @@ class MockAuthDataSource implements AuthDataSource {
         .toList();
   }
 
+  final Set<String> _seenArchivedNotices = {};
+
+  @override
+  Future<List<House>> getArchivedHouses() async {
+    if (_currentUser == null) return [];
+    final userId = _currentUser!.id;
+    return _houseMembers.entries
+        .where((e) => e.value.any((m) => m.userId == userId))
+        .map((e) => _houses[e.key])
+        .whereType<House>()
+        .where((h) => h.isArchived)
+        .toList();
+  }
+
+  @override
+  Future<House?> reconcileCurrentHouse() async {
+    if (_currentUser == null) return _currentHouse;
+    final houses = await getUserHouses();
+    final current = _currentHouse;
+    if (current != null && houses.any((h) => h.id == current.id)) return _currentHouse;
+    _currentHouse = houses.isEmpty ? null : _resolveActiveHouse(houses, _currentUser!.id);
+    if (_currentHouse != null) _lastSelectedHouseIdByUser[_currentUser!.id] = _currentHouse!.id;
+    _houseStateController.add(_currentHouse);
+    return _currentHouse;
+  }
+
+  @override
+  Future<Set<String>> getSeenArchivedNotices() async => {..._seenArchivedNotices};
+
+  @override
+  Future<void> markArchivedNoticeSeen(String noticeKey) async {
+    _seenArchivedNotices.add(noticeKey);
+  }
+
+  /// Simula quem criou a casa arquivando-a (para testes e demonstração).
+  void archiveHouseByCreator(String houseId) {
+    final house = _houses[houseId];
+    if (house != null) _houses[houseId] = house.copyWith(archivedAt: clock.now());
+  }
+
   @override
   Future<House> createHouse({
     required String name,

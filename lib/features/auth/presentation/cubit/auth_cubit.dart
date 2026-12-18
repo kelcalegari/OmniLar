@@ -440,6 +440,33 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  /// Recarrega as casas ativas. Se a casa aberta saiu da lista (quem criou
+  /// arquivou, por exemplo), passa para outra casa ativa ou para nenhuma.
+  Future<void> reloadHouses() async {
+    if (isClosed || state.user == null || state.status == AuthStatus.loading) return;
+    final before = _repository.currentHouse?.id;
+    House? house;
+    try {
+      house = await _repository.reconcileCurrentHouse();
+    } catch (_) {
+      return;
+    }
+    final houses = await _fetchUserHouses();
+    if (isClosed || state.user == null) return;
+    if (house?.id == before && state.house?.id == house?.id) {
+      if (!listEquals(houses, state.userHouses)) {
+        emit(state.copyWith(userHouses: houses, errorMessage: state.errorMessage));
+      }
+      return;
+    }
+    emit(AuthState(
+      status: house != null ? AuthStatus.authenticatedWithHouse : AuthStatus.authenticatedNoHouse,
+      user: state.user,
+      house: house,
+      userHouses: houses,
+    ));
+  }
+
   /// Arquiva a casa. O usuário deve manter pelo menos uma casa ativa.
   Future<bool> archiveHouse(String houseId) async {
     final activeHouses = state.userHouses.where((h) => !h.isArchived).toList();

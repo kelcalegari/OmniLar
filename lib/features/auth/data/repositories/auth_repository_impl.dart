@@ -88,6 +88,18 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<List<House>> getArchivedHouses() => _dataSource.getArchivedHouses();
+
+  @override
+  Future<House?> reconcileCurrentHouse() => _dataSource.reconcileCurrentHouse();
+
+  @override
+  Future<Set<String>> getSeenArchivedNotices() => _dataSource.getSeenArchivedNotices();
+
+  @override
+  Future<void> markArchivedNoticeSeen(String noticeKey) => _dataSource.markArchivedNoticeSeen(noticeKey);
+
+  @override
   Future<void> deleteHouse(String houseId) {
     return _dataSource.deleteHouse(houseId);
   }

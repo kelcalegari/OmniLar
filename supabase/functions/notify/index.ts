@@ -25,6 +25,7 @@ interface Pending {
   body: string;
   deeplink: string | null;
   group_key: string | null;
+  is_essential: boolean | null;
 }
 
 interface ServiceAccount {
@@ -93,7 +94,9 @@ serve(async () => {
       | { quiet_hours_start: string | null; quiet_hours_end: string | null; hide_amounts: boolean }
       | undefined;
 
-    const wanted = items.filter((n) => !(n.house_id && pushOff.has(`${userId}|${n.house_id}|${n.category}`)));
+    // Aviso essencial (ex.: casa arquivada) sai mesmo com o push do grupo desligado
+    const wanted = items.filter((n) =>
+      n.is_essential === true || !(n.house_id && pushOff.has(`${userId}|${n.house_id}|${n.category}`)));
     results.skipped.push(...items.filter((n) => !wanted.includes(n)).map((n) => n.id));
     if (wanted.length === 0) continue;
     if (tokens.length === 0) {

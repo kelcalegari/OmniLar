@@ -20,6 +20,7 @@ import '../../features/auth/data/datasources/supabase_auth_datasource.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
+import '../../features/auth/presentation/cubit/archived_houses_cubit.dart';
 
 import '../../features/finance/data/datasources/finance_datasource.dart';
 import '../../features/finance/data/datasources/mock_finance_datasource.dart';
@@ -378,6 +379,12 @@ Future<void> initServiceLocator() async {
     return mock;
   });
   sl.registerLazySingleton<NotificationsCubit>(() => NotificationsCubit(sl(), sl<AuthRepository>()));
+  // Casa arquivada por quem criou: avisa e tira o morador dela (migration 0130)
+  sl.registerLazySingleton<ArchivedHousesCubit>(() => ArchivedHousesCubit(
+        sl<AuthRepository>(),
+        sl<AuthCubit>(),
+        notifications: sl<NotificationsCubit>().stream.map((s) => s.items),
+      ));
 
   // Status da conta e painel administrativo (migration 0068)
   sl.registerLazySingleton<AdminDataSource>(() {

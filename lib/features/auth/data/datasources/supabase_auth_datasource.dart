@@ -719,6 +719,55 @@ class SupabaseAuthDataSource implements AuthDataSource {
 
   @override
   Future<List<House>> getUserHouses() async {
+    final houses = await _getMemberHouses();
+    return houses.where((h) => !h.isArchived).toList();
+  }
+
+  @override
+  Future<List<House>> getArchivedHouses() async {
+    final houses = await _getMemberHouses();
+    return houses.where((h) => h.isArchived).toList();
+  }
+
+  @override
+  Future<House?> reconcileCurrentHouse() async {
+    final userId = _currentUser?.id ?? _client.auth.currentUser?.id;
+    if (userId == null || _isDemoMode) return _currentHouse;
+    final houses = await getUserHouses();
+    final current = _currentHouse;
+    final fresh = current == null ? null : houses.where((h) => h.id == current.id).firstOrNull;
+    if (fresh != null) return _currentHouse;
+    _currentHouse = houses.isEmpty ? null : await _resolveActiveHouse(houses, userId);
+    if (_currentHouse != null) await _saveLastSelectedHouse(userId, _currentHouse!.id);
+    _houseStateController.add(_currentHouse);
+    return _currentHouse;
+  }
+
+  String get _seenArchivedKey =>
+      'archived_house_notices_seen_${_currentUser?.id ?? _client.auth.currentUser?.id ?? ''}';
+
+  @override
+  Future<Set<String>> getSeenArchivedNotices() async {
+    try {
+      final raw = await _storage.read(key: _seenArchivedKey);
+      if (raw == null || raw.isEmpty) return {};
+      return raw.split(',').where((k) => k.isNotEmpty).toSet();
+    } catch (_) {
+      return {};
+    }
+  }
+
+  @override
+  Future<void> markArchivedNoticeSeen(String noticeKey) async {
+    try {
+      final seen = await getSeenArchivedNotices();
+      seen.add(noticeKey);
+      await _storage.write(key: _seenArchivedKey, value: seen.join(','));
+    } catch (_) {}
+  }
+
+  /// Todas as casas de que o usuário é morador, arquivadas ou não.
+  Future<List<House>> _getMemberHouses() async {
     final userId = _currentUser?.id ?? _client.auth.currentUser?.id;
     if (userId == null) return [];
 
@@ -757,7 +806,7 @@ class SupabaseAuthDataSource implements AuthDataSource {
           );
         }
       }
-      return houses.where((h) => !h.isArchived).toList();
+      return houses;
     } catch (_) {
       return [];
     }
