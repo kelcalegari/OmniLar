@@ -140,6 +140,11 @@ class ImportLineRecord {
   final String? installmentPlanId;
   final int? installmentNumber;
 
+  /// Compra que outra importação da mesma fatura (a prévia) já trouxe e esta
+  /// não lançou de novo. Fica gravada só para a conferência saber o que a
+  /// fatura fechada tem; não conta na fatura inteira.
+  final bool alreadyImported;
+
   const ImportLineRecord({
     required this.line,
     required this.outcome,
@@ -148,6 +153,7 @@ class ImportLineRecord {
     this.loanId,
     this.installmentPlanId,
     this.installmentNumber,
+    this.alreadyImported = false,
   });
 }
 
@@ -1791,6 +1797,20 @@ class ImportSession {
         }
         continue;
       }
+      // Já veio em outra importação desta fatura: fica registrada, sem lançar
+      if (status == LineStatus.alreadyImported &&
+          priorImports.isNotEmpty &&
+          (line.isPurchase || line.kind == StatementLineKind.refund)) {
+        records.add(
+          ImportLineRecord(
+            line: line,
+            outcome: LineOutcome.ignored,
+            title: _titleOf(line),
+            alreadyImported: true,
+          ),
+        );
+        continue;
+      }
       if (leftOut && !_wasImported(line)) {
         final extra = chosenExtra(line);
         if (extra != null) extraActions.add((line: line, action: extra));
@@ -2189,7 +2209,8 @@ class ImportSession {
     return (
       records: [
         for (final record in records)
-          if (record.line.isInstallment &&
+          if (!record.alreadyImported &&
+              record.line.isInstallment &&
               planOfGroup[record.line.splitFrom ?? record.line.id] != null)
             ImportLineRecord(
               line: record.line,

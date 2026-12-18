@@ -35,6 +35,8 @@ import '../../data/import_draft_store.dart';
 import '../../domain/services/import_draft_codec.dart';
 import '../../domain/entities/csv_mapping.dart';
 import '../widgets/csv_mapping_dialog.dart';
+import '../widgets/invoice_check_sheet.dart';
+import '../../domain/services/invoice_check.dart';
 import '../../domain/entities/imported_statement_line.dart';
 import '../../domain/repositories/import_repository.dart';
 import '../../domain/services/import_session.dart';
@@ -85,6 +87,9 @@ class _ImportPageState extends State<ImportPage> {
   String? _failure;
   String? _resultMessage;
   List<String> _resultWarnings = const [];
+
+  /// Fatura recém-importada que já tinha prévia e diverge dela.
+  ({String paymentMethodId, String sourceName, DateTime dueDate, InvoiceCheck check})? _afterImportCheck;
 
   /// Linhas marcadas para a edição em lote (pelo id).
   Set<String> _selected = const {};
@@ -163,6 +168,7 @@ class _ImportPageState extends State<ImportPage> {
       _failure = null;
       _resultMessage = null;
       _resultWarnings = const [];
+      _afterImportCheck = null;
       _selected = const {};
       _filter = null;
     });
@@ -621,6 +627,7 @@ class _ImportPageState extends State<ImportPage> {
       _failure = null;
       _resultMessage = null;
       _resultWarnings = const [];
+      _afterImportCheck = null;
       _selected = const {};
       _filter = null;
     });
@@ -1296,6 +1303,22 @@ class _ImportPageState extends State<ImportPage> {
     await _finance.loadCycleData();
     await p2pCubit.loadLoans();
     await _loadHistory();
+
+    // Fatura fechada importada depois da prévia: confere uma com a outra
+    ({String paymentMethodId, String sourceName, DateTime dueDate, InvoiceCheck check})? afterCheck;
+    final dueDate = session.invoiceDueDate;
+    if (session.source.isCreditCard && dueDate != null && session.priorImports.isNotEmpty) {
+      try {
+        final check = InvoiceCheck.compare(
+          await sl<ImportRepository>().invoiceCheckImports(paymentMethodId: session.source.id, dueDate: dueDate),
+        );
+        if (check.hasPreview) {
+          afterCheck = (paymentMethodId: session.source.id, sourceName: session.source.name, dueDate: dueDate, check: check);
+        }
+      } catch (_) {
+        // Sem a conferência, a importação segue gravada
+      }
+    }
     if (!mounted) return;
 
     final extrasDone = plan.extraActions.length - warnings.length;
@@ -1322,6 +1345,7 @@ class _ImportPageState extends State<ImportPage> {
       _selected = const {};
       _resultMessage = '${session.fileName} importado: $summary.';
       _resultWarnings = warnings;
+      _afterImportCheck = afterCheck;
     });
   }
 
@@ -1403,6 +1427,7 @@ class _ImportPageState extends State<ImportPage> {
                           AppColors.creditGreen,
                           Icons.check_circle_outline_rounded,
                         ),
+                      if (_afterImportCheck case final after?) _afterImportBanner(after.check),
                       if (_resultWarnings.isNotEmpty)
                         _banner(
                           'A importação foi gravada, mas parte dos movimentos não pôde ser registrada:',
@@ -2658,7 +2683,90 @@ class _ImportPageState extends State<ImportPage> {
     if (sourceId != null) await _loadRules(sourceId);
   }
 
+  /// Conferência da fatura fechada com a prévia, logo depois de importar.
+  Widget _afterImportBanner(InvoiceCheck check) {
+    final count = check.divergences.length;
+    if (count == 0) {
+      return _banner(
+        'A fatura fechada bate com a prévia importada antes: nenhuma compra ficou lançada duas vezes.',
+        AppColors.creditGreen,
+        Icons.fact_check_outlined,
+      );
+    }
+    final extra = check.resolvableExtra;
+    return _banner(
+      '${count == 1 ? '1 compra da prévia diverge' : '$count compras da prévia divergem'} da fatura fechada'
+      '${extra.isPositive ? ': o app soma ${extra.format()} a mais' : ''}.',
+      AppColors.folegoWarning,
+      Icons.fact_check_outlined,
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.tonal(
+            key: const Key('import_check_preview'),
+            onPressed: _busy ? null : _openAfterImportCheck,
+            child: const Text('Conferir com a prévia'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openAfterImportCheck() async {
+    final after = _afterImportCheck;
+    if (after == null) return;
+    await _openInvoiceCheck(paymentMethodId: after.paymentMethodId, sourceName: after.sourceName, dueDate: after.dueDate);
+  }
+
+  Future<void> _openInvoiceCheck({
+    required String paymentMethodId,
+    required String sourceName,
+    required DateTime dueDate,
+  }) async {
+    final p2pCubit = context.read<P2PCubit>();
+    final changed = await InvoiceCheckSheet.show(
+      context,
+      paymentMethodId: paymentMethodId,
+      dueDate: dueDate,
+      sourceName: sourceName,
+      memberNames: {for (final m in _finance.state.members) m.id: m.name.split(' ').first},
+    );
+    if (!changed) return;
+    await _finance.loadCycleData();
+    await p2pCubit.loadLoans();
+    await _loadHistory();
+    // O aviso de depois da importação passa a mostrar o que sobrou
+    final after = _afterImportCheck;
+    if (after != null && after.paymentMethodId == paymentMethodId && after.dueDate == dueDate) {
+      try {
+        final check = InvoiceCheck.compare(
+          await sl<ImportRepository>().invoiceCheckImports(paymentMethodId: paymentMethodId, dueDate: dueDate),
+        );
+        if (mounted) setState(() => _afterImportCheck = (paymentMethodId: paymentMethodId, sourceName: sourceName, dueDate: dueDate, check: check));
+      } catch (_) {}
+    }
+  }
+
+  /// A importação mais recente de cada fatura que foi importada mais de uma
+  /// vez (prévia e fatura fechada): é nela que a conferência abre.
+  Set<String> get _checkableBatches {
+    final seen = <String, String>{};
+    final counts = <String, int>{};
+    for (final batch in _history) {
+      final due = batch.invoiceDueDate;
+      if (batch.isUndone || batch.paymentMethodId == null || due == null) continue;
+      final key = '${batch.paymentMethodId}|${due.year}-${due.month}-${due.day}';
+      seen.putIfAbsent(key, () => batch.id);
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return {
+      for (final entry in seen.entries)
+        if ((counts[entry.key] ?? 0) > 1) entry.value,
+    };
+  }
+
   Widget _historyCard() {
+    final checkable = _checkableBatches;
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: _card(
@@ -2696,9 +2804,26 @@ class _ImportPageState extends State<ImportPage> {
               ),
               trailing: batch.isUndone
                   ? null
-                  : TextButton(
-                      onPressed: _busy ? null : () => _undo(batch),
-                      child: const Text('Desfazer'),
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (checkable.contains(batch.id))
+                          TextButton(
+                            key: Key('history_check_${batch.id}'),
+                            onPressed: _busy
+                                ? null
+                                : () => _openInvoiceCheck(
+                                    paymentMethodId: batch.paymentMethodId!,
+                                    sourceName: batch.sourceName,
+                                    dueDate: batch.invoiceDueDate!,
+                                  ),
+                            child: const Text('Conferir'),
+                          ),
+                        TextButton(
+                          onPressed: _busy ? null : () => _undo(batch),
+                          child: const Text('Desfazer'),
+                        ),
+                      ],
                     ),
             ),
         ],

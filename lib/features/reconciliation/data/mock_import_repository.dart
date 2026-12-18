@@ -12,6 +12,7 @@ import '../domain/entities/installment_plan.dart';
 import '../domain/repositories/import_repository.dart';
 import '../domain/services/import_session.dart';
 import '../domain/services/installment_purchase.dart';
+import '../domain/services/invoice_check.dart';
 import '../domain/services/invoice_breakdown_lines.dart';
 
 class _StoredImport {
@@ -67,6 +68,16 @@ class MockImportRepository implements ImportRepository {
 
   /// Compras parceladas, pelo id do plano.
   final Map<String, _StoredPlan> _plans = {};
+
+  /// Linhas de prévia tiradas na conferência da fatura fechada.
+  final Set<String> _superseded = {};
+
+  /// Id da linha para a conferência (o id da linha do arquivo só vale dentro
+  /// da importação).
+  static String _lineKey(_StoredImport stored, ImportLineRecord record) => '${stored.batch.id}:${record.line.id}';
+
+  bool _isSuperseded(_StoredImport stored, ImportLineRecord record) =>
+      _superseded.contains(_lineKey(stored, record));
 
   @override
   Future<List<ImportRule>> getRules(String paymentMethodId) async =>
@@ -182,7 +193,7 @@ class MockImportRepository implements ImportRepository {
           fileName: session.fileName,
           invoiceDueDate: session.invoiceDueDate,
           total: session.totals.file,
-          linesCount: plan.lineRecords.length,
+          linesCount: plan.lineRecords.where((r) => !r.alreadyImported).length,
           createdCount: plan.lineRecords.where((r) => r.outcome == LineOutcome.created).length,
           createdAt: clock.now(),
         ),
@@ -290,6 +301,7 @@ class MockImportRepository implements ImportRepository {
             lines: [
               for (final record in stored.records)
                 if (record.outcome != LineOutcome.skipped &&
+                    !_isSuperseded(stored, record) &&
                     (record.line.isPurchase || record.line.kind == StatementLineKind.refund))
                   (
                     date: record.line.date,
@@ -310,13 +322,116 @@ class MockImportRepository implements ImportRepository {
         for (final stored in _imports)
           if (!stored.batch.isUndone)
             for (final record in stored.records)
-              if (record.loanId == loanId)
+              if (record.loanId == loanId && !_isSuperseded(stored, record))
                 LoanPurchase(
                   date: record.line.date,
                   title: record.title ?? record.line.description,
                   amount: record.line.amount,
                 ),
       ]..sort((a, b) => a.date.compareTo(b.date));
+
+  @override
+  Future<List<InvoiceCheckImport>> invoiceCheckImports({
+    required String paymentMethodId,
+    required DateTime dueDate,
+  }) async {
+    bool sameDay(DateTime? a) =>
+        a != null && a.year == dueDate.year && a.month == dueDate.month && a.day == dueDate.day;
+    final batches = [
+      for (final stored in _imports.reversed)
+        if (!stored.batch.isUndone &&
+            stored.batch.paymentMethodId == paymentMethodId &&
+            sameDay(stored.batch.invoiceDueDate))
+          stored,
+    ];
+    if (batches.isEmpty) return const [];
+    final expenses = {
+      for (final e in await finance.getExpensesForCycle(
+        FinancialCycle(start: dueDate.subtract(const Duration(days: 400)), end: dueDate.add(const Duration(days: 1))),
+      ))
+        e.id: e,
+    };
+    final loans = {for (final loan in await p2p.getLoans()) loan.id};
+    bool alive(ImportLineRecord record) {
+      final expenseId = record.expenseId;
+      if (expenseId != null) {
+        final expense = expenses[expenseId];
+        return expense != null && (expense.dueDate == null || sameDay(expense.dueDate));
+      }
+      final loanId = record.loanId;
+      return loanId == null || loans.contains(loanId);
+    }
+
+    return [
+      for (final stored in batches)
+        InvoiceCheckImport(
+          batchId: stored.batch.id,
+          fileName: stored.batch.fileName,
+          createdAt: stored.batch.createdAt,
+          total: stored.batch.total,
+          lines: [
+            for (final record in stored.records)
+              if (record.line.isPurchase && !_isSuperseded(stored, record))
+                InvoiceCheckLine(
+                  id: _lineKey(stored, record),
+                  batchId: stored.batch.id,
+                  date: record.line.date,
+                  title: record.title ?? record.line.description,
+                  amount: record.line.amount,
+                  outcome: record.outcome,
+                  expenseId: record.expenseId,
+                  loanId: record.loanId,
+                  memberId: record.line.assignedMemberId,
+                  isAlive: alive(record),
+                ),
+          ],
+        ),
+    ];
+  }
+
+  @override
+  Future<void> resolveInvoiceDivergences(List<String> lineIds) async {
+    final wanted = lineIds.toSet().difference(_superseded);
+    final targets = [
+      for (final stored in _imports)
+        if (!stored.batch.isUndone)
+          for (final record in stored.records)
+            if (wanted.contains(_lineKey(stored, record))) (stored: stored, record: record),
+    ];
+    // Como no banco: só o que uma prévia criou, com importação mais nova da mesma fatura
+    for (final (:stored, :record) in targets) {
+      if (record.outcome != LineOutcome.created) {
+        throw ValidationFailure('Só sai o que a prévia lançou: "${record.line.description}" ligou a um lançamento que já existia.');
+      }
+      final due = stored.batch.invoiceDueDate;
+      final hasNewer = due != null &&
+          _imports.any((other) =>
+              !other.batch.isUndone &&
+              other.batch.paymentMethodId == stored.batch.paymentMethodId &&
+              other.batch.invoiceDueDate == due &&
+              other.batch.createdAt.isAfter(stored.batch.createdAt));
+      if (!hasNewer) {
+        throw ValidationFailure('"${record.line.description}" não é de uma prévia: não há importação mais nova da mesma fatura.');
+      }
+    }
+    for (final (:stored, :record) in targets) {
+      final expenseId = record.expenseId;
+      final loanId = record.loanId;
+      if (expenseId != null) {
+        await finance.deleteExpense(expenseId);
+      } else if (loanId != null) {
+        final loan = (await p2p.getLoans()).where((l) => l.id == loanId).firstOrNull;
+        if (loan != null) {
+          await p2p.deleteLoan(loanId);
+          final rest = loan.totalAmount - record.line.amount;
+          if (rest.isPositive) {
+            await p2p.createLoan(loan.copyWith(totalAmount: rest, installments: const []));
+          }
+        }
+      }
+      _superseded.add(_lineKey(stored, record));
+    }
+  }
 
   @override
   Future<CardInvoiceBreakdown> cardInvoiceBreakdown({
@@ -335,7 +450,9 @@ class MockImportRepository implements ImportRepository {
     ];
     final lines = [
       for (final stored in batches)
-        for (final record in stored.records) ?invoiceFileLineOf(record, payerId: stored.payerId, batchId: stored.batch.id),
+        for (final record in stored.records)
+          if (!_isSuperseded(stored, record) && !record.alreadyImported)
+            ?invoiceFileLineOf(record, payerId: stored.payerId, batchId: stored.batch.id),
     ];
     // Janela larga: a compra pode contar no ciclo da data dela, e não no do vencimento
     final expenses = await finance.getExpensesForCycle(
@@ -475,6 +592,15 @@ class DynamicImportRepository implements ImportRepository {
     required String paymentMethodId,
     required DateTime dueDate,
   }) => _active.priorInvoiceImports(paymentMethodId: paymentMethodId, dueDate: dueDate);
+
+  @override
+  Future<List<InvoiceCheckImport>> invoiceCheckImports({
+    required String paymentMethodId,
+    required DateTime dueDate,
+  }) => _active.invoiceCheckImports(paymentMethodId: paymentMethodId, dueDate: dueDate);
+
+  @override
+  Future<void> resolveInvoiceDivergences(List<String> lineIds) => _active.resolveInvoiceDivergences(lineIds);
 
   @override
   Future<List<ImportBatch>> getHistory({int limit = 20}) => _active.getHistory(limit: limit);

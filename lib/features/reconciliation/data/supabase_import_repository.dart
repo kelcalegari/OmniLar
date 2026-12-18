@@ -13,6 +13,7 @@ import '../domain/entities/installment_plan.dart';
 import '../domain/repositories/import_repository.dart';
 import '../domain/services/import_session.dart';
 import '../domain/services/installment_purchase.dart';
+import '../domain/services/invoice_check.dart';
 import '../domain/services/invoice_breakdown_lines.dart';
 
 String _dateOnly(DateTime date) => date.toIso8601String().split('T')[0];
@@ -29,6 +30,13 @@ InstallmentPlanStatus _planStatusFromDb(String? value) => switch (value) {
       'finished' => InstallmentPlanStatus.finished,
       'cancelled' => InstallmentPlanStatus.cancelled,
       _ => InstallmentPlanStatus.active,
+    };
+
+LineOutcome _outcomeFromDb(String? value) => switch (value) {
+      'created' => LineOutcome.created,
+      'linked' => LineOutcome.linked,
+      'skipped' => LineOutcome.skipped,
+      _ => LineOutcome.ignored,
     };
 
 LineDestination _destinationFromDb(String? value) => switch (value) {
@@ -56,6 +64,8 @@ Map<String, dynamic> importPayload(
       if (session.invoiceDueDate != null) 'invoice_due_date': _dateOnly(session.invoiceDueDate!),
       if (isUuid(session.payerMemberId)) 'payer_id': session.payerMemberId,
       'total_cents': session.totals.file.cents,
+      // As compras que já vieram na prévia também são gravadas (0130)
+      'records_already_imported': true,
     },
     'expenses': [
       for (final expense in plan.newExpenses)
@@ -92,6 +102,7 @@ Map<String, dynamic> importPayload(
           if (isUuid(record.loanId)) 'loan_id': record.loanId,
           if (isUuid(record.installmentPlanId)) 'installment_plan_id': record.installmentPlanId,
           'installment_number': ?record.installmentNumber,
+          if (record.alreadyImported) 'already_imported': true,
         },
     ],
     'installment_plans': [
@@ -199,7 +210,8 @@ class SupabaseImportRepository implements ImportRepository {
           .eq('house_id', _houseId)
           .inFilter('batch_id', [for (final b in batches) b['id'] as String])
           .inFilter('kind', ['purchase', 'refund'])
-          .neq('decision', 'skipped');
+          .neq('decision', 'skipped')
+          .isFilter('superseded_at', null);
       return [
         for (final batch in batches)
           PriorInvoiceImport(
@@ -219,6 +231,108 @@ class SupabaseImportRepository implements ImportRepository {
       ];
     } catch (e) {
       throw _failure('Erro ao consultar importações anteriores da fatura', e);
+    }
+  }
+
+  @override
+  Future<List<InvoiceCheckImport>> invoiceCheckImports({
+    required String paymentMethodId,
+    required DateTime dueDate,
+  }) async {
+    if (!isUuid(paymentMethodId)) return const [];
+    final due = _dateOnly(dueDate);
+    try {
+      final batches = await client
+          .from('import_batches')
+          .select('id, file_name, total_cents, created_at, records_already_imported')
+          .eq('house_id', _houseId)
+          .eq('payment_method_id', paymentMethodId)
+          .eq('invoice_due_date', due)
+          .eq('status', 'confirmed')
+          .order('created_at');
+      if (batches.isEmpty) return const [];
+      final rows = await client
+          .from('import_lines')
+          .select(
+            'id, batch_id, line_date, description, title, amount_cents, decision, '
+            'expense_id, loan_id, assigned_member_id',
+          )
+          .eq('house_id', _houseId)
+          .inFilter('batch_id', [for (final b in batches) b['id'] as String])
+          .eq('kind', 'purchase')
+          .isFilter('superseded_at', null)
+          .order('line_date');
+
+      // Despesa excluída ou passada para outra fatura e empréstimo cancelado
+      // não contam mais, como na fatura inteira
+      final expenseIds = {for (final row in rows) ?row['expense_id'] as String?};
+      final loanIds = {for (final row in rows) ?row['loan_id'] as String?};
+      final gone = <String>{};
+      if (expenseIds.isNotEmpty) {
+        final linked = await client
+            .from('house_expenses')
+            .select('id, due_date, deleted_at')
+            .inFilter('id', expenseIds.toList());
+        final found = <String>{};
+        for (final e in linked) {
+          found.add(e['id'] as String);
+          final moved = e['due_date'] != null && e['due_date'] != due;
+          if (e['deleted_at'] != null || moved) gone.add(e['id'] as String);
+        }
+        gone.addAll(expenseIds.difference(found));
+      }
+      if (loanIds.isNotEmpty) {
+        final loans = await client
+            .from('p2p_loans')
+            .select('id, status')
+            .inFilter('id', loanIds.toList());
+        final found = <String>{};
+        for (final l in loans) {
+          found.add(l['id'] as String);
+          if (l['status'] == 'cancelled') gone.add(l['id'] as String);
+        }
+        gone.addAll(loanIds.difference(found));
+      }
+
+      return [
+        for (final batch in batches)
+          InvoiceCheckImport(
+            batchId: batch['id'] as String,
+            fileName: batch['file_name'] as String? ?? '',
+            createdAt: DateTime.parse(batch['created_at'] as String).toLocal(),
+            total: Money((batch['total_cents'] as num?)?.toInt() ?? 0),
+            recordsAlreadyImported: batch['records_already_imported'] == true,
+            lines: [
+              for (final row in rows)
+                if (row['batch_id'] == batch['id'])
+                  InvoiceCheckLine(
+                    id: row['id'] as String,
+                    batchId: row['batch_id'] as String,
+                    date: DateTime.parse(row['line_date'] as String),
+                    title: (row['title'] as String?) ?? (row['description'] as String? ?? ''),
+                    amount: Money((row['amount_cents'] as num).toInt()),
+                    outcome: _outcomeFromDb(row['decision'] as String?),
+                    expenseId: row['expense_id'] as String?,
+                    loanId: row['loan_id'] as String?,
+                    memberId: row['assigned_member_id'] as String?,
+                    isAlive: !gone.contains(row['expense_id']) && !gone.contains(row['loan_id']),
+                  ),
+            ],
+          ),
+      ];
+    } catch (e) {
+      throw _failure('Erro ao conferir a fatura com a prévia', e);
+    }
+  }
+
+  @override
+  Future<void> resolveInvoiceDivergences(List<String> lineIds) async {
+    final ids = [for (final id in lineIds) if (isUuid(id)) id];
+    if (ids.isEmpty) return;
+    try {
+      await client.rpc('resolve_invoice_divergences', params: {'p_line_ids': ids});
+    } catch (e) {
+      throw _failure('Erro ao tirar as cópias da prévia', e);
     }
   }
 
@@ -285,7 +399,11 @@ class SupabaseImportRepository implements ImportRepository {
             )
             .eq('house_id', _houseId)
             .inFilter('batch_id', payerOf.keys.toList())
-            .inFilter('kind', ['purchase', 'refund']);
+            .inFilter('kind', ['purchase', 'refund'])
+            // Cópia da prévia tirada na conferência da fatura fechada e
+            // compra que a fatura fechada só registrou por já ter vindo (0130)
+            .isFilter('superseded_at', null)
+            .eq('already_imported', false);
         // Na ordem das importações, para a mais antiga ficar com a linha repetida
         final order = payerOf.keys.toList();
         final sorted = [...rows]
@@ -386,6 +504,7 @@ class SupabaseImportRepository implements ImportRepository {
           .eq('house_id', _houseId)
           .eq('loan_id', loanId)
           .eq('import_batches.status', 'confirmed')
+          .isFilter('superseded_at', null)
           .order('line_date');
       return [
         for (final row in rows)
