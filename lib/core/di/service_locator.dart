@@ -98,6 +98,15 @@ import '../../features/calendar/data/offline/calendar_offline_codec.dart';
 import '../offline/offline_snapshot.dart';
 import '../ai/ai_consent.dart';
 import '../router/app_router.dart';
+import '../../features/support/data/datasources/dynamic_support_datasource.dart';
+import '../../features/support/data/datasources/mock_support_datasource.dart';
+import '../../features/support/data/datasources/supabase_support_datasource.dart';
+import '../../features/support/data/datasources/support_datasource.dart';
+import '../../features/support/data/support_image_picker.dart';
+import '../../features/support/domain/entities/support_models.dart';
+import '../../features/support/presentation/cubit/new_support_ticket_cubit.dart';
+import '../../features/support/presentation/cubit/support_chat_cubit.dart';
+import '../../features/support/presentation/cubit/support_list_cubit.dart';
 
 final sl = GetIt.instance;
 
@@ -387,6 +396,37 @@ Future<void> initServiceLocator() async {
   });
   sl.registerLazySingleton<AccountAccessCubit>(() => AccountAccessCubit(sl(), sl<AuthRepository>()));
   sl.registerFactory<AdminCubit>(() => AdminCubit(sl()));
+
+  // Ajuda e feedback: chamados de suporte (migration 0129) e IA do suporte
+  sl.registerLazySingleton<SupportDataSource>(() {
+    final client = SupabaseConfig.client;
+    final mock = MockSupportDataSource(
+      currentUserId: () => sl<AuthRepository>().currentUser?.id ?? 'member_carlos',
+    );
+    if (client != null) {
+      return DynamicSupportDataSource(
+        remote: SupabaseSupportDataSource(client: client),
+        mock: mock,
+        isDemoMode: isDemoModeActive,
+      );
+    }
+    return mock;
+  });
+  sl.registerLazySingleton<SupportImagePicker>(() => const SupportImagePicker());
+  // param1: true na lista do painel (todos os chamados)
+  sl.registerFactoryParam<SupportListCubit, bool?, void>(
+    (admin, _) => SupportListCubit(sl(), admin: admin ?? false),
+  );
+  sl.registerFactoryParam<SupportChatCubit, String, bool?>(
+    (ticketId, staff) => SupportChatCubit(sl(), ticketId: ticketId, staff: staff ?? false),
+  );
+  sl.registerFactoryParam<NewSupportTicketCubit, SupportKind?, void>(
+    (kind, _) => NewSupportTicketCubit(
+      sl(),
+      initialKind: kind,
+      currentHouseId: () => sl<AuthRepository>().currentHouse?.id,
+    ),
+  );
   sl.registerLazySingleton<PushService>(() => PushService(
         client: SupabaseConfig.client,
         isDemoMode: isDemoModeActive,

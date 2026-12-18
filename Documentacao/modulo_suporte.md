@@ -1,0 +1,44 @@
+# Ajuda e feedback (suporte dentro do app)
+
+Pedido de 18/12/2026. Canal para o usuário falar com a administração do Omni Lar sem sair do app.
+
+## O que o usuário vê
+
+- **Ajustes › Ajuda e feedback** (rota `/suporte`, também na busca dos Ajustes). Atalhos por tipo: relatar problema (`bug`), sugerir melhoria (`melhoria`), pedir funcionalidade (`funcionalidade`) e tirar dúvida (`duvida`).
+- **Novo chamado** (`/suporte/novo?tipo=...`): mensagem com várias linhas, título opcional (sem título, vale a sugestão da IA ou a primeira linha), até 3 prints de tela e, em problema, a chave "Enviar registros técnicos" com a prévia do que sai.
+- **Conversa** (`/suporte/:id`): mensagens com quebras de linha preservadas e texto selecionável. No celular, Enter pula linha e a mensagem sai pelo botão. No computador e na web, Enter envia e Shift+Enter pula linha. Dá para anexar print, mandar os registros recentes depois (menu) e fechar ou reabrir. Mensagem nova reabre um chamado fechado.
+- Aviso no sino e push quando a administração responde (`notify_account`, categoria `conta`).
+
+## O que a administração vê
+
+- Aba **Suporte** no `/admin`, com filtro por situação (aberto, respondido, fechado) e tipo, nome e e-mail de quem abriu e marca de não lido.
+- Conversa em `/admin/suporte/:id`: aparelho, build (commit), registros técnicos (filtro "só problemas" e copiar tudo) e **Analisar com IA**, que devolve resumo, causa provável, evidências nos registros, próximos passos e um rascunho de resposta. O rascunho só vai para o campo de texto com "Usar rascunho". Nada sai sozinho.
+- Aviso no sino e push a cada chamado novo e a cada mensagem do usuário.
+
+## Registros técnicos (`lib/core/logging/`)
+
+- `AppLog` guarda os últimos 30 minutos, até 500 registros, cifrados no aparelho (`flutter_secure_storage`). Sobrevive a um fechamento do app e é apagado quando a pessoa sai da conta.
+- Fontes (`AppLogHooks` e `OmniBlocObserver`): erros do Flutter e da plataforma, `debugPrint`, telas abertas (só o caminho), ciclo de vida do app, troca de tipo de estado dos cubits e mensagens de erro novas (`errorMessage`).
+- `LogSanitizer` limpa cada registro antes de guardar: JWT, tokens, chaves e senhas, parâmetros de URL, e-mail, CPF, CNPJ, cartão, telefone, boleto, valores em R$ e campos de valor (`*_cents`, `amount`, `total`...). Ids e horários ficam.
+- O build vem de `--dart-define=BUILD_SHA` (a CI passa o commit), porque o pubspec fica sempre em 1.0.0+1.
+
+## Banco (migration 0129)
+
+- `support_tickets`, `support_messages` e `support_ticket_logs`. O app só lê por RLS (quem abriu ou `is_platform_admin()`), e toda gravação passa por funções: `support_create_ticket`, `support_send_message`, `support_set_status`, `support_mark_read`, `support_attach_logs` e `admin_support_tickets`.
+- Prints no bucket privado `support-attachments` (5 MB, jpeg, png e webp), caminho `{ticket_id}/{arquivo}`. `support_send_message` confere se o arquivo está na pasta do chamado e já subiu.
+- Limites: 10 chamados por dia e 60 mensagens por hora por pessoa. Registros com até 1000 itens e cerca de 600 KB.
+- Retenção: o job `omnilar-support-purge-daily` (pg_cron, 06:30 UTC) apaga os registros 90 dias depois de o chamado fechar e chama a função `support-purge`, que apaga do Storage os prints vencidos e os de chamados que não existem mais (conta excluída).
+- "Baixar meus dados" (`export_my_data`) passa a levar os chamados, as mensagens e os registros.
+
+## IA (Edge Function `support-ai`)
+
+- `suggest`: tipo, título e chamados abertos parecidos do próprio usuário. Só roda se o consentimento de IA já foi dado, sem perguntar no meio da digitação.
+- `answer`: resposta automática a dúvida, só no primeiro contato, gravada como autor `ai` e sempre identificada. A base é `supabase/functions/support-ai/knowledge.ts`, que precisa acompanhar as funções novas do app.
+- `analyze`: só administração.
+- Usa só a chave do app (`GEMINI_API_KEY`), nunca a chave pessoal do usuário. O modelo pode ser trocado em `AI_MODEL_SUPPORT`. Texto mascarado antes de sair (`maskSupportText`), prints não vão para a IA. Limite diário por pessoa em `support_ai_usage` (40 sugestões, 15 respostas, 200 análises).
+- Testes: `deno test supabase/functions/support-ai/logic_test.ts`.
+
+## Pendências
+
+- Colar print direto da área de transferência (Ctrl+V) no Windows precisa de um pacote a mais. Hoje é pelo seletor de arquivos.
+- A análise por IA não olha os prints, só o texto e os registros.

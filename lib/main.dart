@@ -8,6 +8,8 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'core/widgets/demo_mode_banner.dart';
 import 'core/config/firebase_config.dart';
 import 'core/di/service_locator.dart';
+import 'core/logging/app_log.dart';
+import 'core/logging/app_log_hooks.dart';
 import 'core/logging/omni_bloc_observer.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
@@ -35,8 +37,13 @@ Future<void> _bootstrapApp() async {
   // Firebase, só para o push das notificações
   await FirebaseConfig.initialize();
 
+  // Registros técnicos recentes, para anexar a um chamado de suporte (fica no aparelho)
+  await AppLog.instance.attachStore(const SecureAppLogStore());
+  AppLog.instance.info('app', 'aberto');
+
   // Inicializa Injeção de Dependências
   await initServiceLocator();
+  AppLogHooks.install(router: AppRouter.router);
 
   // Push: registra o aparelho de quem já permitiu; toque no aviso abre o item
   final push = sl<PushService>();
@@ -45,7 +52,14 @@ Future<void> _bootstrapApp() async {
   push.start(authRepo.authStateChanges);
 
   // Vincula o usuário e a casa ao escopo do Sentry (anonimizando por ID para LGPD)
+  String? loggedUserId;
   authRepo.authStateChanges.listen((user) {
+    // Outra conta no mesmo aparelho não herda os registros da anterior
+    if (user?.id != loggedUserId) {
+      if (loggedUserId != null) AppLog.instance.clear();
+      loggedUserId = user?.id;
+      AppLog.instance.info('conta', user == null ? 'sem sessão' : 'sessão iniciada');
+    }
     if (user != null) {
       Sentry.configureScope((scope) => scope.setUser(SentryUser(id: user.id)));
     } else {

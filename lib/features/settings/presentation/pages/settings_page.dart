@@ -2670,6 +2670,16 @@ class _SettingsPageState extends State<SettingsPage> {
                     style: const TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ),
+              // Ajuda e feedback: chamados de suporte (migration 0129)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/suporte'),
+                  icon: const Icon(Icons.support_agent_rounded),
+                  label: const Text('Ajuda e feedback'),
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                ),
+              ),
               if (access.isAdmin)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

@@ -1,15 +1,15 @@
 /// Termos de uso e política de privacidade (decisão 13 de plano_proximas_frentes.md).
 ///
-/// Redigidos a partir de como o app funciona em 17/10/2026 (revisados em 12/12/2026); precisam de revisão
+/// Redigidos a partir de como o app funciona em 17/10/2026 (revisados em 18/12/2026); precisam de revisão
 /// jurídica antes da abertura ao público. Mudou o texto de forma relevante?
 /// Troque [kLegalVersion]: quem já aceitou a versão anterior aceita de novo.
 library;
 
 /// Versão vigente dos dois textos (data da redação).
-const kLegalVersion = '2026-12-12';
+const kLegalVersion = '2026-12-18';
 
 /// Data da versão, por extenso, para mostrar nas páginas.
-const kLegalVersionLabel = '12 de dezembro de 2026';
+const kLegalVersionLabel = '18 de dezembro de 2026';
 
 /// Quem responde pelo app e pelos dados. Sem CNPJ por enquanto: a pessoa física
 /// do dono. Ao abrir o CNPJ, troque aqui (os dois textos usam estes valores).
@@ -131,6 +131,12 @@ const privacyPolicy = LegalDocument(
       'Relatórios de erro: quando o app falha, enviamos um relatório técnico com o tipo do erro, o ponto do código, '
           'o modelo do aparelho ou navegador e um identificador interno da conta e da casa. Ele não inclui o seu nome, '
           'o seu e-mail nem o conteúdo das telas.',
+      'Ajuda e feedback: quando você abre um chamado de suporte, guardamos o tipo, o título, as mensagens da conversa, '
+          'os prints de tela que você escolher anexar, o modelo do aparelho ou navegador e a versão do app. '
+          'Se for um problema e você deixar, o chamado leva também os registros técnicos dos últimos 30 minutos do app '
+          '(telas abertas, erros e avisos). Esses registros ficam guardados só no seu aparelho até você anexá-los, e '
+          'antes de sair dele passam por uma limpeza que tira e-mails, CPF, cartões, telefones, valores e senhas. '
+          'Você vê o que vai ser enviado antes de mandar.',
       'Dados de quem não usa o app: os moradores podem lançar nomes, valores e chaves Pix de pessoas de fora da casa, '
           'quando isso faz parte das contas (por exemplo, um repasse recebido). Esses dados seguem as mesmas regras '
           'desta política, e a pessoa pode pedir correção ou exclusão pelo e-mail de contato.',
@@ -139,6 +145,8 @@ const privacyPolicy = LegalDocument(
       'Para prestar o serviço que você pediu: guardar e calcular as contas da casa, enviar avisos, '
           'permitir convites e o fechamento do ciclo (execução de contrato).',
       'Para ler documentos com inteligência artificial, com o seu consentimento, pedido antes da primeira leitura.',
+      'Para responder os seus chamados de suporte e corrigir os problemas relatados (execução de contrato e '
+          'legítimo interesse).',
       'Para segurança, prevenção de abuso, auditoria das alterações financeiras e correção de erros do app '
           '(legítimo interesse).',
       'Para cumprir obrigações legais, quando houver.',
@@ -152,7 +160,8 @@ const privacyPolicy = LegalDocument(
       'Sentry (Functional Software, Inc.): recebe os relatórios de erro descritos acima, guardados nos Estados Unidos.',
       'Secretarias da Fazenda estaduais: ao ler o QR Code de uma nota fiscal, o endereço da consulta pública da nota '
           'é acessado pelo nosso servidor.',
-      'A administração do Omni Lar vê dados da conta e números de uso, nunca os valores das casas.',
+      'A administração do Omni Lar vê dados da conta e números de uso, nunca os valores das casas. Nos chamados de '
+          'suporte, vê o que você enviou: as mensagens, os prints e os registros técnicos.',
     ]),
     LegalSection('5. Dados fora do Brasil', [
       'O banco de dados fica no Brasil. Alguns fornecedores ficam em outros países: o Google (leitura por IA, '
@@ -167,13 +176,18 @@ const privacyPolicy = LegalDocument(
       'Enquanto o app estiver em fase de testes, a leitura usa o plano gratuito da API, em que o Google pode usar o '
           'conteúdo enviado para melhorar os serviços dele. Antes da abertura ao público, a leitura passará a usar o '
           'plano pago, em que isso não acontece, e esta política será atualizada.',
+      'No suporte, a IA pode sugerir o tipo e o título do chamado, dar uma resposta automática a uma dúvida (sempre '
+          'identificada como automática) e ajudar a administração a entender um problema lendo a conversa e os '
+          'registros técnicos. O texto vai com e-mails, CPF, cartões, telefones e tokens mascarados; os prints de tela '
+          'não vão para a IA. A sugestão e a resposta automática só usam a IA se você deu o consentimento.',
       'Se você cadastrar a sua própria chave da API do Google, a leitura usa a sua conta Google, com as condições dela.',
       'Você pode retirar o consentimento em Ajustes; sem ele, o app não envia documentos para a IA.',
     ]),
     LegalSection('7. Dados guardados no seu aparelho e cookies', [
       'Para abrir sem internet, o app guarda no aparelho, cifrada, uma cópia do que você viu com conexão. '
           'Também guarda as alterações feitas sem internet até enviá-las e o rascunho de uma importação em andamento. '
-          'Sair da conta apaga a cópia e a fila.',
+          'Guarda ainda, cifrados, os registros técnicos dos últimos 30 minutos, que só saem do aparelho se você os '
+          'anexar a um chamado de suporte. Sair da conta apaga a cópia, a fila e os registros.',
       'No site, isso fica no armazenamento do navegador (localStorage e IndexedDB), junto com: a sessão de login, '
           'as suas preferências (como o modelo de colunas de importação e, se você cadastrar, a sua chave da API do Google, cifrada), o registro de que você viu o aviso de armazenamento e, se você ativar '
           'as notificações, os dados do Firebase para entregá-las. Tudo isso é necessário para o site funcionar.',
@@ -190,6 +204,9 @@ const privacyPolicy = LegalDocument(
           'durante o ciclo ativo e são apagados automaticamente 30 dias após o fechamento e quitação do ciclo.',
       'Cópias de segurança do banco são mantidas pelo provedor por um período limitado e depois descartadas.',
       'Relatórios de erro ficam no Sentry por um período limitado, de no máximo 90 dias, e depois são apagados.',
+      'Chamados de suporte: a conversa fica enquanto a sua conta existir (e sai junto com ela). Os registros técnicos '
+          'e os prints de tela são apagados 90 dias depois de o chamado ser fechado. No aparelho, os registros cobrem '
+          'só os últimos 30 minutos e são apagados quando você sai da conta.',
     ]),
     LegalSection('9. Segurança', [
       'Os dados trafegam cifrados (TLS) e ficam cifrados no banco. Cada casa só é vista pelos seus moradores, '

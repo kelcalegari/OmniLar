@@ -19,6 +19,10 @@ import '../../features/auth/presentation/pages/house_onboarding_page.dart';
 import '../../features/admin/presentation/cubit/account_access_cubit.dart';
 import '../../features/admin/presentation/pages/account_pending_page.dart';
 import '../../features/admin/presentation/pages/admin_page.dart';
+import '../../features/support/domain/entities/support_models.dart';
+import '../../features/support/presentation/pages/new_support_ticket_page.dart';
+import '../../features/support/presentation/pages/support_chat_page.dart';
+import '../../features/support/presentation/pages/support_home_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/home/presentation/pages/web_landing_page.dart';
@@ -243,6 +247,41 @@ class AppRouter {
         name: 'admin',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => AdminPage(initialTab: state.uri.queryParameters['aba']),
+        routes: [
+          GoRoute(
+            path: 'suporte/:id',
+            name: 'admin_support_ticket',
+            parentNavigatorKey: _rootNavigatorKey,
+            builder: (context, state) => SupportChatPage(ticketId: state.pathParameters['id']!, staff: true),
+          ),
+        ],
+      ),
+      // Ajuda e feedback (chamados de suporte)
+      GoRoute(
+        path: '/suporte',
+        name: 'support',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SupportHomePage(),
+        routes: [
+          GoRoute(
+            path: 'novo',
+            name: 'support_new',
+            parentNavigatorKey: _rootNavigatorKey,
+            builder: (context, state) {
+              final kind = state.uri.queryParameters['tipo'];
+              return NewSupportTicketPage(initialKind: kind == null ? null : SupportKind.fromValue(kind));
+            },
+          ),
+          GoRoute(
+            path: ':id',
+            name: 'support_ticket',
+            parentNavigatorKey: _rootNavigatorKey,
+            builder: (context, state) => SupportChatPage(
+              ticketId: state.pathParameters['id']!,
+              justCreated: state.uri.queryParameters['novo'] == '1',
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: '/onboarding/house',

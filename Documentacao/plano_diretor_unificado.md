@@ -1,6 +1,6 @@
 # Omni Lar — onde estamos e o que falta
 
-Reescrito em 17/10/2026 e atualizado em 12/12/2026. É o painel de cima do projeto: o que já funciona, o que falta e onde está o detalhe de cada coisa. A visão do produto está em [README_documento_mestre.md](README_documento_mestre.md); o estado técnico do dia a dia, as decisões do dono e os testes manuais pendentes estão em [pendencias_proxima_sessao.md](pendencias_proxima_sessao.md), que é o ponto de partida de cada sessão.
+Reescrito em 17/10/2026 e atualizado em 18/12/2026. É o painel de cima do projeto: o que já funciona, o que falta e onde está o detalhe de cada coisa. A visão do produto está em [README_documento_mestre.md](README_documento_mestre.md); o estado técnico do dia a dia, as decisões do dono e os testes manuais pendentes estão em [pendencias_proxima_sessao.md](pendencias_proxima_sessao.md), que é o ponto de partida de cada sessão.
 
 ## 1. Situação geral (12/12/2026)
 
@@ -9,7 +9,7 @@ Reescrito em 17/10/2026 e atualizado em 12/12/2026. É o painel de cima do proje
 | Código | `main` no GitHub (`kelcalegari/OmniLar`); cada mudança entra por PR |
 | Qualidade | `flutter analyze` sem erros nem warnings; mais de 190 arquivos de teste, todos contra o modo demo (nenhum contra o Supabase) |
 | Publicação | Automática: a cada push na `main`, `.github/workflows/ci.yml` publica a web (Firebase Hosting), o APK (Supabase Storage) e as migrations, depois de passar análise e testes |
-| Banco | Supabase `rygxmpwzofgieodvhpcy`, 128 migrations em `supabase/migrations`; Edge Functions `assistant`, `capture-read`, `delete-account`, `import-read`, `nfce-read` e `notify` |
+| Banco | Supabase `rygxmpwzofgieodvhpcy`, 129 migrations em `supabase/migrations`; Edge Functions `assistant`, `capture-read`, `delete-account`, `import-read`, `nfce-read`, `notify`, `support-ai` e `support-purge` |
 | Site | https://omnilar.web.app (projeto `omnilar-ef002`): vitrine com demonstração sem cadastro, Termos e Política públicos |
 | Android | APK de release assinado com a chave própria (segredos do GitHub), link fixo em https://omnilar.web.app/apk. O app não se atualiza sozinho: é preciso instalar o APK novo por cima |
 | iPhone | Sem App Store: o app é usado como site instalado na Tela de Início (PWA) |
@@ -21,6 +21,7 @@ Reescrito em 17/10/2026 e atualizado em 12/12/2026. É o painel de cima do proje
 - **Empréstimos:** baixar as parcelas do ciclo de uma vez, pelo Caixa ou pelo aporte acima da meta, e estornar um pagamento lançado errado (0127 e 0128, PR #59). Empréstimos com o Caixa contam como quitados pelo dia do pagamento (0088 e 0089).
 - **Fôlego e Fechamento:** boleto da casa pago da conta de um morador não sai do Caixa e vale como aporte dele, inclusive na baixa dos empréstimos do ciclo (PR #60 e #61).
 - **Privacidade:** Termos de uso e Política de Privacidade com novo aceite a cada versão (`kLegalVersion`, tela `/termos/aceite`), aviso de armazenamento na web e Sentry sem o conteúdo das telas (PR #61 e #62). Os textos ainda não passaram por advogado.
+- **Ajuda e feedback:** chamados de suporte dentro do app (problema, melhoria, funcionalidade e dúvida) com conversa de várias linhas, prints de tela, registros técnicos dos últimos 30 minutos limpos de dados pessoais, aba Suporte no painel admin e IA para sugerir, responder dúvidas e analisar problemas (0129, [modulo_suporte.md](modulo_suporte.md)).
 - **Vitrine e demonstração:** landing reescrita com o que o app faz hoje, links de Termos, Política e APK, prévia do link para redes sociais; faixa fixa "você está na demonstração" com roteiro do que testar; estorno funcionando também no modo demo.
 
 ## 2. O que já funciona
@@ -81,6 +82,7 @@ Feito em 17/10/2026 e registrado em [plano_proximas_frentes.md](plano_proximas_f
 | [arquitetura_tecnica.md](arquitetura_tecnica.md) | Arquitetura (proposta original e, na seção 0, como ficou) e regras da IA |
 | [plano_notificacoes.md](plano_notificacoes.md) | Notificações: andamento, catálogo e decisões |
 | [plano_painel_admin.md](plano_painel_admin.md) | Aprovação de contas, planos e painel |
+| [modulo_suporte.md](modulo_suporte.md) | Ajuda e feedback: chamados, registros técnicos, prints, painel e IA do suporte |
 | [plano_autenticacao.md](plano_autenticacao.md) | Cadastro, senha, e-mail e Google |
 | [plano_importacao_conciliacao.md](plano_importacao_conciliacao.md) | Importação de fatura e extrato |
 | [plano_relatorios_previa_ciclo.md](plano_relatorios_previa_ciclo.md) | Relatórios, prévia e exportação |
