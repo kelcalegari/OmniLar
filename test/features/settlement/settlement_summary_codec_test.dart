@@ -61,6 +61,8 @@ void main() {
         expect(b.toMemberName, a.toMemberName);
         expect(b.amount, a.amount);
         expect(b.description, a.description);
+        expect(b.pixKey, a.pixKey);
+        expect(b.pixReceiverName, a.pixReceiverName);
         expect(b.status, TransferStatus.confirmed);
       }
 

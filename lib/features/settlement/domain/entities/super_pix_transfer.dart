@@ -12,6 +12,10 @@ class SuperPixTransfer {
   final String description;
   final TransferStatus status;
   final String? pixKey;
+
+  /// Nome do titular da chave Pix, usado no Pix copia-e-cola (campo 59 do
+  /// BR Code). No Caixa da Casa é o titular cadastrado; nos moradores, o nome.
+  final String? pixReceiverName;
   final DateTime? paidAt;
   final String? explanation;
 
@@ -32,6 +36,7 @@ class SuperPixTransfer {
     required this.description,
     this.status = TransferStatus.pending,
     this.pixKey,
+    this.pixReceiverName,
     this.paidAt,
     this.explanation,
     this.recordId,
@@ -48,6 +53,7 @@ class SuperPixTransfer {
     String? description,
     TransferStatus? status,
     String? pixKey,
+    String? pixReceiverName,
     DateTime? paidAt,
     String? explanation,
     String? recordId,
@@ -63,6 +69,7 @@ class SuperPixTransfer {
       description: description ?? this.description,
       status: status ?? this.status,
       pixKey: pixKey ?? this.pixKey,
+      pixReceiverName: pixReceiverName ?? this.pixReceiverName,
       paidAt: paidAt ?? this.paidAt,
       explanation: explanation ?? this.explanation,
       recordId: recordId ?? this.recordId,

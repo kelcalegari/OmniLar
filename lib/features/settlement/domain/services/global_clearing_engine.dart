@@ -958,6 +958,13 @@ class GlobalClearingEngine {
           description: 'Super Pix de Fechamento do Ciclo ($fromName ➔ $toName)',
           status: TransferStatus.pending,
           pixKey: effectivePixKey,
+          pixReceiverName: effectivePixKey == null
+              ? null
+              : (maxCreditorId == 'entity_caixa'
+                    ? ((housePixKeyHolderName?.trim().isNotEmpty ?? false)
+                          ? housePixKeyHolderName!.trim()
+                          : 'Caixa da Casa')
+                    : toName),
           explanation: explanation,
         ),
       );

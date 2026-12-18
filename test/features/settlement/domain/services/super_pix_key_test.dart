@@ -50,6 +50,7 @@ void main() {
     expect(toAna, isNotEmpty);
     for (final transfer in toAna) {
       expect(transfer.pixKey, isNull);
+      expect(transfer.pixReceiverName, isNull);
     }
   });
 }
