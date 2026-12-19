@@ -96,7 +96,8 @@ jobs:
         run: flutter pub get
 
       - name: Build Web Release
-        run: flutter build web --release --dart-define=SENTRY_DSN=https://12b32d1db8bdf0ed9578cdd02e18d9e4@o4512285777657856.ingest.us.sentry.io/4512285825433600 --dart-define=BUILD_SHA=${{ github.sha }}
+        # Sentry desligado enquanto a variável SENTRY_DSN do repositório estiver vazia
+        run: flutter build web --release --dart-define=SENTRY_DSN=${{ vars.SENTRY_DSN }} --dart-define=BUILD_SHA=${{ github.sha }}
 
       - name: Deploy to Firebase Hosting
         run: npx firebase-tools deploy --only hosting --token "${{ secrets.FIREBASE_TOKEN }}"
@@ -147,7 +148,8 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
       - name: Build APK Release
-        run: flutter build apk --release --target-platform android-arm64 --dart-define=SENTRY_DSN=https://12b32d1db8bdf0ed9578cdd02e18d9e4@o4512285777657856.ingest.us.sentry.io/4512285825433600 --dart-define=BUILD_SHA=${{ github.sha }}
+        # Sentry desligado enquanto a variável SENTRY_DSN do repositório estiver vazia
+        run: flutter build apk --release --target-platform android-arm64 --dart-define=SENTRY_DSN=${{ vars.SENTRY_DSN }} --dart-define=BUILD_SHA=${{ github.sha }}
         env:
           OMNILAR_REQUIRE_RELEASE_SIGNING: 'true'
           OMNILAR_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

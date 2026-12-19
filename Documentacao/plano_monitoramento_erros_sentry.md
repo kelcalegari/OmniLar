@@ -215,6 +215,18 @@ O `SENTRY_DSN` não precisa ser fixado no código-fonte. Ele pode ser injetado d
 
 Se a variável `SENTRY_DSN` não for informada, o app funciona normalmente sem tentar enviar logs para a nuvem, garantindo total isolamento em ambientes de testes e emuladores.
 
+### 6.1 Ligar e desligar (a partir de 19/12/2026)
+
+O Sentry está **desligado por padrão**: o código não tem mais um DSN fixo e só inicia o Sentry quando o build recebe `SENTRY_DSN`.
+
+* **CI (web e APK):** o DSN vem da variável `SENTRY_DSN` do repositório, em GitHub > Settings > Secrets and variables > Actions > aba **Variables**. Para religar, crie a variável com o DSN do projeto no sentry.io; para desligar, apague-a. Vale a partir do próximo build.
+* **Scripts locais** (`deploy.ps1`, `publicar_web.*`, `publicar_apk_supabase.ps1`): usam a variável de ambiente `SENTRY_DSN` da máquina, se existir.
+* **VS Code:** as configurações do `launch.json` não passam mais o DSN.
+
+Com o Sentry desligado, as chamadas a `Sentry.*` no código não fazem nada. Os registros técnicos locais (`AppLog`, anexados ao chamado de suporte) continuam funcionando, porque não dependem do Sentry.
+
+A Política de Privacidade continua citando o Sentry: enquanto ele puder ser religado sem mudança de código, o texto pode ficar. Se ele for removido de vez, tire-o da Política e do `Documentacao/lgpd/registro_operacoes_tratamento.md`.
+
 ---
 
 ## 7. Próximos Passos para Ativação
