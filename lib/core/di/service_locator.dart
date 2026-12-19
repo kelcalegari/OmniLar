@@ -34,6 +34,9 @@ import '../../features/finance/domain/services/receipt_attachment_service.dart';
 import '../../features/finance/presentation/cubit/finance_cubit.dart';
 import '../../features/finance/presentation/cubit/transactions_cubit.dart';
 import '../domain/value_objects/cycle_schedule.dart';
+import '../../features/admin/data/datasources/ai_controls_datasource.dart';
+import '../../features/admin/presentation/cubit/ai_controls_cubit.dart';
+import '../ai/ai_availability.dart';
 import '../../features/admin/data/datasources/ai_model_settings_datasource.dart';
 import '../../features/admin/data/datasources/admin_datasource.dart';
 import '../../features/admin/data/datasources/dynamic_admin_datasource.dart';
@@ -421,6 +424,24 @@ Future<void> initServiceLocator() async {
     return mock;
   });
   sl.registerFactory<AiModelSettingsCubit>(() => AiModelSettingsCubit(sl()));
+  // Liga/desliga, teto de gasto e uso da IA no painel (migration 0134)
+  sl.registerLazySingleton<AiControlsDataSource>(() {
+    final client = SupabaseConfig.client;
+    final mock = MockAiControlsDataSource();
+    if (client != null) {
+      return DynamicAiControlsDataSource(
+        remote: SupabaseAiControlsDataSource(client: client),
+        mock: mock,
+        isDemoMode: isDemoModeActive,
+      );
+    }
+    return mock;
+  });
+  sl.registerFactory<AiControlsCubit>(() => AiControlsCubit(sl()));
+  // O que o app sabe da IA agora (ligada, desligada, teto), para trocar os botões
+  sl.registerLazySingleton<AiAvailabilityService>(
+    () => AiAvailabilityService(getClient: () => SupabaseConfig.client, isDemoMode: isDemoModeActive),
+  );
 
   // Ajuda e feedback: chamados de suporte (migration 0129) e IA do suporte
   sl.registerLazySingleton<SupportDataSource>(() {
@@ -440,7 +461,7 @@ Future<void> initServiceLocator() async {
   sl.registerLazySingleton<SupportImagePicker>(() => const SupportImagePicker());
   // Central de ajuda: temas de Documentacao/ajuda/usuario (assets) e pergunta à IA
   sl.registerLazySingleton<HelpArticlesRepository>(() => HelpArticlesRepository());
-  sl.registerFactory<HelpCenterCubit>(() => HelpCenterCubit(sl(), sl()));
+  sl.registerFactory<HelpCenterCubit>(() => HelpCenterCubit(sl(), sl(), availability: sl<AiAvailabilityService>()));
   // param1: true na lista do painel (todos os chamados)
   sl.registerFactoryParam<SupportListCubit, bool?, void>(
     (admin, _) => SupportListCubit(sl(), admin: admin ?? false),

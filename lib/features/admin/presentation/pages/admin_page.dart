@@ -8,6 +8,7 @@ import '../../../../core/widgets/save_feedback.dart';
 import '../../domain/entities/account_access.dart';
 import '../../domain/entities/admin_models.dart';
 import '../cubit/admin_cubit.dart';
+import '../widgets/ai_controls_section.dart';
 import '../widgets/ai_model_section.dart';
 import '../../../support/presentation/widgets/admin_support_tab.dart';
 import '../../../../core/widgets/search_shortcut.dart';
@@ -895,6 +896,8 @@ class _SettingsTabState extends State<_SettingsTab> {
         ),
         const SizedBox(height: 8),
         _PlanLimitsTable(limits: widget.planLimits),
+        const Divider(height: 40),
+        const AiControlsSection(),
       ],
     );
   }

@@ -21,6 +21,8 @@ import { corsHeaders } from '../_shared/cors.ts';
 import { DEFAULT_GEMINI_MODEL, GeminiProvider } from '../_shared/ai_provider.ts';
 import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { HttpError } from '../_shared/auth.ts';
+import { AiDisabledError, aiDisabledBody, requireAiAllowed, supportLimit } from '../_shared/ai_gate.ts';
+import { type AiTokenUsage, addUsage, costUsd, EMPTY_USAGE } from '../_shared/ai_pricing.ts';
 import {
   AI_TIMEOUTS_MS,
   aiMessageBody,
@@ -51,6 +53,16 @@ function json(body: unknown, status = 200): Response {
     status,
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
+}
+
+/** Colunas de tokens e custo estimado (migration 0134). */
+function usageColumns(model: string, usage: AiTokenUsage) {
+  return {
+    tokens_in: usage.input,
+    tokens_out: usage.output,
+    tokens_cached: usage.cached,
+    cost_usd: costUsd(model, usage),
+  };
 }
 
 /** Registra a falha em support_ai_usage, com a causa, para olhar depois no banco. */
@@ -85,7 +97,14 @@ serve(async (req) => {
   let action: Action | null = null;
   let ticketId: string | null = null;
   let model = '';
+  let usage: AiTokenUsage = EMPTY_USAGE;
   const startedAt = Date.now();
+  /** Guarda o uso e o modelo de cada resposta do Gemini (para o custo). */
+  const track = <T extends { usage?: AiTokenUsage; model?: string }>(ai: T): T => {
+    usage = addUsage(usage, ai.usage);
+    if (ai.model) model = ai.model;
+    return ai;
+  };
 
   try {
     const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
@@ -103,7 +122,10 @@ serve(async (req) => {
     if (!action) throw new HttpError(400, 'Ação inválida.');
     ticketId = typeof body.ticketId === 'string' ? body.ticketId : null;
 
-    // Limite diário por pessoa
+    // Interruptor e teto de gasto do painel (migration 0134); o suporte usa só a chave do app
+    const aiStatus = await requireAiAllowed(`support_${action}`, false);
+
+    // Limite diário por pessoa (o do painel, se o admin mudou)
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const { count } = await service
       .from('support_ai_usage')
@@ -111,7 +133,7 @@ serve(async (req) => {
       .eq('user_id', userId)
       .eq('action', action)
       .gte('created_at', since);
-    if ((count ?? 0) >= DAILY_LIMITS[action]) {
+    if ((count ?? 0) >= supportLimit(aiStatus, action, DAILY_LIMITS[action])) {
       throw new HttpError(429, 'A IA do suporte atingiu o limite de hoje. A equipe responde normalmente.');
     }
 
@@ -130,11 +152,11 @@ serve(async (req) => {
       const question = String(body.question ?? '').trim();
       if (question.length < 5) throw new HttpError(400, 'Escreva a sua dúvida com um pouco mais de detalhe.');
       if (question.length > 1000) throw new HttpError(400, 'A pergunta passou de 1.000 caracteres.');
-      const ai = await provider.generateChatJson({
+      const ai = track(await provider.generateChatJson({
         systemInstruction: ASK_SYSTEM,
         contents: [{ role: 'user', text: buildAskPrompt(question) }],
         temperature: 0.2,
-      });
+      }));
       result = normalizeAsk(ai.data) ?? {
         answer: 'Não achei isso nos temas da Central. Você pode perguntar à equipe.',
         confident: false,
@@ -151,7 +173,7 @@ serve(async (req) => {
         .order('last_message_at', { ascending: false })
         .limit(20);
       const tickets = (own ?? []) as { id: string; title: string; kind: string }[];
-      const ai = await provider.generateStructuredJson(buildSuggestPrompt(text, tickets));
+      const ai = track(await provider.generateStructuredJson(buildSuggestPrompt(text, tickets)));
       const suggestion = normalizeSuggest(ai.data, tickets.map((t) => t.id));
       result = {
         ...suggestion,
@@ -181,13 +203,20 @@ serve(async (req) => {
           return json({ success: true, skipped: true });
         }
         const conversation = formatConversation(messages, 6000);
-        const ai = await provider.generateChatJson({
+        const ai = track(await provider.generateChatJson({
           systemInstruction: ANSWER_SYSTEM,
           contents: [{ role: 'user', text: `Título: ${maskSupportText(ticket.title)}\n\n${conversation}` }],
           temperature: 0.2,
-        });
+        }));
         const answer = normalizeAnswer(ai.data);
-        if (!answer) return json({ success: true, skipped: true });
+        if (!answer) {
+          // A IA achou que não sabia responder: o chamado espera a equipe, mas a chamada custou
+          await service.from('support_ai_usage').insert({
+            user_id: userId, action, ticket_id: ticketId, status: 'success',
+            model: model || null, duration_ms: Date.now() - startedAt, ...usageColumns(model, usage),
+          });
+          return json({ success: true, skipped: true });
+        }
         const { error: insertError } = await service.from('support_messages').insert({
           ticket_id: ticketId,
           author_id: null,
@@ -224,7 +253,7 @@ serve(async (req) => {
         let notice: string | undefined;
         let ai;
         try {
-          ai = await provider.generateChatJson(request);
+          ai = track(await provider.generateChatJson(request));
         } catch (e: any) {
           // O modelo escolhido demorou demais: tenta uma vez com o modelo rápido padrão
           if (e?.name !== 'GeminiTimeoutError' || provider.effectiveModel === DEFAULT_GEMINI_MODEL) throw e;
@@ -235,7 +264,7 @@ serve(async (req) => {
             thinkingLevel: 'low',
           });
           model = fast.effectiveModel;
-          ai = await fast.generateChatJson(request);
+          ai = track(await fast.generateChatJson(request));
           notice = `O modelo ${slowModel} passou de ${AI_TIMEOUTS_MS.analyze / 1000} s; esta análise foi feita pelo ${model}. ` +
             'Se acontecer sempre, escolha um modelo mais rápido em Configurações › Modelo da IA.';
         }
@@ -251,10 +280,13 @@ serve(async (req) => {
       status: 'success',
       model: model || null,
       duration_ms: Date.now() - startedAt,
+      ...usageColumns(model, usage),
     });
     return json({ success: true, result });
   } catch (error: any) {
     const durationMs = Date.now() - startedAt;
+    // IA desligada ou teto atingido: não chamou o Gemini nem conta no limite do dia
+    if (error instanceof AiDisabledError) return json(aiDisabledBody(error), error.status);
     if (error instanceof HttpError) {
       if (userId && action) await logUsageError(service, { userId, action, ticketId, model, durationMs, error: error.message });
       return json({ success: false, error: error.message }, error.status);

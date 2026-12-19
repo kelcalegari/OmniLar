@@ -15,6 +15,7 @@ import {
   rememberReplacement,
   versionOf,
 } from './ai_models.ts';
+import { type AiTokenUsage, usageFromMetadata } from './ai_pricing.ts';
 
 /**
  * Modelo usado quando nem o app nem os segredos (AI_MODEL_*) escolhem um.
@@ -28,6 +29,10 @@ export interface StructuredAiResponse<T> {
   data: T;
   rawText: string;
   tokensUsed?: number;
+  /** Tokens de entrada, saída e cache (para o custo; ver ai_pricing.ts). */
+  usage?: AiTokenUsage;
+  /** Modelo que respondeu de fato (o substituto, se houve troca). */
+  model?: string;
 }
 
 export interface ChatMessagePart {
@@ -438,6 +443,8 @@ export class GeminiProvider implements AiProvider {
         data: parsedData,
         rawText: textContent,
         tokensUsed: json.usageMetadata?.totalTokenCount,
+        usage: usageFromMetadata(json.usageMetadata),
+        model: this.model,
       };
     } catch (e) {
       throw new Error(`Falha ao deserializar JSON gerado pelo modelo: ${textContent}`);

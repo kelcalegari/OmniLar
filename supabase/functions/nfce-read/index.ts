@@ -4,6 +4,7 @@ import { GeminiProvider, GeminiQuotaExhaustedError } from '../_shared/ai_provide
 import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { maskSensitiveData } from '../_shared/mask.ts';
 import { checkAiDailyQuota, recordAiUsage } from '../_shared/usage.ts';
+import { AiDisabledError, requireAiAllowed } from '../_shared/ai_gate.ts';
 import { HttpError, requireHouseMember } from '../_shared/auth.ts';
 import {
   type NfceAnalysis,
@@ -182,13 +183,17 @@ serve(async (req) => {
     const effectiveModel = userModel || headerModel;
     const hasCustomKey = Boolean(effectiveApiKey && effectiveApiKey.trim().length > 0);
 
+    // Interruptor e teto de gasto do painel (migration 0134): só quando precisa da IA
+    await requireAiAllowed('nfce', hasCustomKey);
+
     const quotaCheck = await checkAiDailyQuota(supabaseClient, houseId, userId, hasCustomKey);
     if (!quotaCheck.allowed) {
-      await recordAiUsage(supabaseClient, {
+      await recordAiUsage({
         houseId,
         memberId: userId,
-        feature: 'capture',
+        feature: 'nfce',
         model: effectiveModel || 'system-quota',
+        ownKey: hasCustomKey,
         status: 'rate_limited',
       });
       throw new LookupFailure('quota', `cota da casa ${houseId}`);
@@ -199,12 +204,13 @@ serve(async (req) => {
       ? new GeminiProvider(effectiveApiKey, effectiveModel)
       : new GeminiProvider(undefined, await appModelFor('nfce'), { onModelFallback: fallbackRecorder('nfce') });
     const response = await provider.generateStructuredJson<NfceAnalysis>(AI_PROMPT + text);
-    await recordAiUsage(supabaseClient, {
+    await recordAiUsage({
       houseId,
       memberId: userId,
-      feature: 'capture',
-      model: provider.effectiveModel,
-      tokensOut: response.tokensUsed || 0,
+      feature: 'nfce',
+      model: response.model ?? provider.effectiveModel,
+      usage: response.usage,
+      ownKey: hasCustomKey,
       status: 'success',
     });
 
@@ -233,6 +239,9 @@ serve(async (req) => {
     }
     if (error instanceof GeminiQuotaExhaustedError) {
       return json({ success: false, reason: 'quota', error: error.message }, 429);
+    }
+    if (error instanceof AiDisabledError) {
+      return json({ success: false, reason: 'ai_off', code: error.code, error: error.message }, error.status);
     }
     if (error instanceof HttpError) {
       return json({ success: false, error: error.message }, error.status);

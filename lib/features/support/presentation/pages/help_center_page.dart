@@ -161,7 +161,7 @@ class _HelpCenterViewState extends State<_HelpCenterView> {
               const Text('Nenhum tema fala disso.', style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
               const Text('Tente outras palavras ou pergunte à IA.', style: TextStyle(color: Colors.grey)),
-              if (signedIn) ...[
+              if (signedIn && !state.aiPaused) ...[
                 const SizedBox(height: 8),
                 FilledButton.tonalIcon(
                   onPressed: () => _ask(state.query),
@@ -204,6 +204,9 @@ class _AskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final asking = context.select<HelpCenterCubit, bool>((c) => c.state.askStatus == HelpAskStatus.asking);
+    final paused = context.select<HelpCenterCubit, String?>(
+      (c) => c.state.aiPaused ? (c.state.aiPausedMessage ?? 'A IA está pausada no momento.') : null,
+    );
     return Card(
       margin: EdgeInsets.zero,
       color: scheme.primaryContainer.withValues(alpha: 0.35),
@@ -230,6 +233,24 @@ class _AskCard extends StatelessWidget {
                 children: [
                   const Expanded(child: Text('Entre na sua conta para perguntar.', style: TextStyle(fontSize: 13))),
                   FilledButton(onPressed: () => context.go('/login'), child: const Text('Entrar')),
+                ],
+              )
+            else if (paused != null)
+              // IA desligada no painel ou teto de gasto: a dúvida vai para a equipe
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '$paused Use a busca abaixo ou fale com a equipe.',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    key: const Key('help_ai_paused_team'),
+                    onPressed: () => context.push(helpTicketLink(controller.text.trim())),
+                    child: const Text('Fale com a equipe'),
+                  ),
                 ],
               )
             else

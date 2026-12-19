@@ -4,8 +4,8 @@ import { GeminiBusyError, GeminiProvider, GeminiQuotaExhaustedError } from '../_
 import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { maskSensitiveData } from '../_shared/mask.ts';
 import { checkAiDailyQuota, recordAiUsage } from '../_shared/usage.ts';
+import { AiDisabledError, aiDisabledBody, requireAiAllowed } from '../_shared/ai_gate.ts';
 import { HttpError, requireHouseMember } from '../_shared/auth.ts';
-import type { UserClient } from '../_shared/auth.ts';
 
 // ~7,5 MB de arquivo em base64
 const MAX_IMAGE_BASE64_CHARS = 10_000_000;
@@ -139,7 +139,7 @@ serve(async (req) => {
 
   // Preenchido depois da autenticaÃ§Ã£o, para registrar o uso quando a IA falha
   let usageContext:
-    | { supabaseClient: UserClient; houseId: string; userId: string; model: string }
+    | { houseId: string; userId: string; model: string; ownKey: boolean }
     | undefined;
 
   try {
@@ -177,14 +177,18 @@ serve(async (req) => {
 
     const hasCustomKey = Boolean(effectiveApiKey && effectiveApiKey.trim().length > 0);
 
+    // Interruptor e teto de gasto do painel (migration 0134)
+    await requireAiAllowed('capture', hasCustomKey);
+
     // Cota diária da casa (só quando usa a chave do sistema)
     const quotaCheck = await checkAiDailyQuota(supabaseClient, houseId, userId, hasCustomKey);
     if (!quotaCheck.allowed) {
-      await recordAiUsage(supabaseClient, {
+      await recordAiUsage({
         houseId,
         memberId: userId,
         feature: 'capture',
         model: effectiveModel || 'system-quota',
+        ownKey: hasCustomKey,
         status: 'rate_limited',
       });
 
@@ -204,7 +208,7 @@ serve(async (req) => {
     const provider = hasCustomKey
       ? new GeminiProvider(effectiveApiKey, effectiveModel)
       : new GeminiProvider(undefined, await appModelFor('capture'), { onModelFallback: fallbackRecorder('capture') });
-    usageContext = { supabaseClient, houseId, userId, model: provider.effectiveModel };
+    usageContext = { houseId, userId, model: provider.effectiveModel, ownKey: hasCustomKey };
 
     let fullPrompt = OCR_PROMPT;
     if (ocrRawText) {
@@ -220,13 +224,13 @@ serve(async (req) => {
 
     const result = response.data;
 
-    await recordAiUsage(supabaseClient, {
+    await recordAiUsage({
       houseId,
       memberId: userId,
       feature: 'capture',
-      model: provider.effectiveModel,
-      tokensIn: 0,
-      tokensOut: response.tokensUsed || 0,
+      model: response.model ?? provider.effectiveModel,
+      usage: response.usage,
+      ownKey: hasCustomKey,
       status: 'success',
     });
 
@@ -247,15 +251,23 @@ serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (error: any) {
+    // IA desligada no painel ou teto atingido: esperar não adianta, a tela oferece preencher à mão
+    if (error instanceof AiDisabledError) {
+      return new Response(JSON.stringify(aiDisabledBody(error)), {
+        status: error.status,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     // Limite do Gemini ou serviÃ§o sobrecarregado: o app decide entre esperar e tentar de novo ou preencher Ã  mÃ£o
     if (error instanceof GeminiQuotaExhaustedError || error instanceof GeminiBusyError) {
       const isQuota = error instanceof GeminiQuotaExhaustedError;
       if (usageContext) {
-        await recordAiUsage(usageContext.supabaseClient, {
+        await recordAiUsage({
           houseId: usageContext.houseId,
           memberId: usageContext.userId,
           feature: 'capture',
           model: usageContext.model,
+          ownKey: usageContext.ownKey,
           status: isQuota ? 'rate_limited' : 'error',
         });
       }

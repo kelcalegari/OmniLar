@@ -313,8 +313,9 @@ class CaptureService {
 }
 
 /// Por que a IA não leu o documento: minute e server passam esperando;
-/// day (cota diária) não passa esperando.
-enum CaptureAiScope { minute, day, server }
+/// day (cota diária) e off (IA desligada no painel ou teto de gasto) não
+/// passam esperando.
+enum CaptureAiScope { minute, day, server, off }
 
 /// Limite ou instabilidade do Gemini na leitura de um documento. A captura não
 /// se perde: a tela oferece tentar de novo (com contagem) ou preencher à mão.
@@ -326,7 +327,7 @@ class CaptureAiError implements Exception {
   final int? retryAfterSeconds;
   const CaptureAiError(this.scope, this.message, {this.retryAfterSeconds});
 
-  bool get canRetry => scope != CaptureAiScope.day;
+  bool get canRetry => scope != CaptureAiScope.day && scope != CaptureAiScope.off;
 
   /// Resposta de erro do capture-read. Nulo quando não é limite nem instabilidade.
   static CaptureAiError? fromServer(int status, Object? details) {
@@ -335,6 +336,7 @@ class CaptureAiError implements Exception {
       'minute' => CaptureAiScope.minute,
       'day' => CaptureAiScope.day,
       'server' => CaptureAiScope.server,
+      'off' => CaptureAiScope.off,
       _ => status == 429 ? CaptureAiScope.minute : (status == 503 ? CaptureAiScope.server : null),
     };
     if (scope == null) return null;
@@ -343,7 +345,7 @@ class CaptureAiError implements Exception {
     return CaptureAiError(
       scope,
       message != null && message.isNotEmpty ? message : 'A leitura por IA não está disponível agora.',
-      retryAfterSeconds: scope == CaptureAiScope.day ? null : (retry ?? 30),
+      retryAfterSeconds: scope == CaptureAiScope.day || scope == CaptureAiScope.off ? null : (retry ?? 30),
     );
   }
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:omni_lar/core/ai/ai_availability.dart';
 import 'package:omni_lar/core/di/service_locator.dart';
 import 'package:omni_lar/features/admin/presentation/cubit/account_access_cubit.dart';
 import 'package:omni_lar/features/support/data/datasources/mock_support_datasource.dart';
@@ -23,6 +24,15 @@ class _AnsweringDataSource extends MockSupportDataSource {
     confident: confident,
     topics: const ['Empréstimos entre moradores', 'Tema que não existe'],
   );
+}
+
+/// Servidor dizendo que a IA está desligada no painel.
+class _PausedAi extends AiAvailabilityService {
+  _PausedAi() : super(getClient: () => null, isDemoMode: () => false);
+
+  @override
+  Future<AiAvailability> current({bool refresh = false}) async =>
+      const AiAvailability(reason: AiOffReason.off);
 }
 
 void main() {
@@ -91,6 +101,14 @@ void main() {
       await cubit.ask('Registrei um pagamento errado');
       expect(cubit.state.askStatus, HelpAskStatus.answered);
       expect(cubit.state.citedArticles.map((a) => a.id), ['07_emprestimos']);
+    });
+
+    test('IA desligada no painel troca o Pergunte à IA pela equipe', () async {
+      useDataSource(_AnsweringDataSource());
+      final cubit = HelpCenterCubit(HelpArticlesRepository(), sl(), availability: _PausedAi());
+      await cubit.load();
+      expect(cubit.state.aiPaused, isTrue);
+      expect(cubit.state.aiPausedMessage, contains('pausada'));
     });
 
     test('link do chamado leva a pergunta e não pede outra resposta da IA', () {

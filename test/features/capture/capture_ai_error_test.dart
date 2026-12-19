@@ -25,6 +25,18 @@ void main() {
       expect(e.canRetry, isFalse);
     });
 
+    test('IA desligada no painel (scope off) não promete espera nem tenta de novo', () {
+      final e = CaptureAiError.fromServer(503, {
+        'scope': 'off',
+        'code': 'ai_disabled',
+        'error': 'A IA do Omni Lar está pausada no momento. Você pode preencher o lançamento à mão.',
+      })!;
+      expect(e.scope, CaptureAiScope.off);
+      expect(e.retryAfterSeconds, isNull);
+      expect(e.canRetry, isFalse);
+      expect(e.message, contains('à mão'));
+    });
+
     test('503 sem escopo vira instabilidade do servidor com espera padrão', () {
       final e = CaptureAiError.fromServer(503, null)!;
       expect(e.scope, CaptureAiScope.server);

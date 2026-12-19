@@ -56,3 +56,12 @@ Pedido de 19/12/2026. Os mesmos temas que alimentam a IA, abertos para o usuári
 
 - Colar print direto da área de transferência (Ctrl+V) no Windows precisa de um pacote a mais. Hoje é pelo seletor de arquivos.
 - A análise por IA não olha os prints, só o texto e os registros.
+
+## Uso e custo da IA (migration 0134)
+
+Pedido de 19/12/2026, depois da análise de custos (`/mnt/project-files/analises/ia_interruptores_e_custos.md` no projeto).
+
+- **Painel**: /admin › Configurações › **Uso e custo da IA**. Interruptor geral, um por recurso (digitalizar, fatura, NFC-e, assistente, Pergunte à IA, resposta automática, sugestão, análise), "quem tem chave própria continua usando", teto de gasto por dia e por mês em US$ e os limites diários do suporte (vazio = padrão do código). Mostra o gasto do dia e do mês e a tabela por recurso.
+- **Servidor**: `_shared/ai_gate.ts` lê `ai_runtime_status()` (cache de 30 s) antes de chamar o Gemini e responde 503 `{code: 'ai_disabled', reason, scope: 'off'}` quando não pode. No teto, só a chave do app para; chave própria segue sempre.
+- **Custo**: `_shared/ai_pricing.ts` tem a tabela de preço por modelo (conferida em 19/12/2026) e calcula o custo pelo `usageMetadata`. `ai_usage` passou a ser gravada só com a chave de serviço (antes o usuário podia inserir), com `tokens_in`, `tokens_out`, `tokens_cached`, `cost_usd` e `key_source`.
+- **App**: `AiAvailabilityService` lê `public_ai_status()` (sem valores) com cache de 2 min. A Central troca o "Pergunte à IA" por "Fale com a equipe"; o escâner mostra "Leitura por IA pausada" com "Preencher à mão"; o assistente responde com o entendimento local e avisa; a importação mostra a mensagem do servidor (OFX/CSV seguem).

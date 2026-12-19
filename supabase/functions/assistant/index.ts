@@ -4,6 +4,7 @@ import { GeminiProvider, ChatMessagePart } from '../_shared/ai_provider.ts';
 import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { maskSensitiveData } from '../_shared/mask.ts';
 import { checkAiDailyQuota, recordAiUsage } from '../_shared/usage.ts';
+import { AiDisabledError, aiDisabledBody, requireAiAllowed } from '../_shared/ai_gate.ts';
 import { HttpError, requireHouseMember } from '../_shared/auth.ts';
 
 interface AssistantActionProposalPayload {
@@ -120,6 +121,9 @@ serve(async (req) => {
     const effectiveModel = userModel || headerModel;
     const hasCustomKey = Boolean(effectiveApiKey && effectiveApiKey.trim().length > 0);
 
+    // Interruptor e teto de gasto do painel (migration 0134), antes de tudo
+    await requireAiAllowed('assistant', hasCustomKey);
+
     // 2. Verificação de cota diária (plano gratuito do sistema)
     const quotaCheck = await checkAiDailyQuota(
       supabaseClient,
@@ -129,11 +133,12 @@ serve(async (req) => {
     );
 
     if (!quotaCheck.allowed) {
-      await recordAiUsage(supabaseClient, {
+      await recordAiUsage({
         houseId,
         memberId,
         feature: 'assistant',
         model: effectiveModel || 'system-quota',
+        ownKey: hasCustomKey,
         status: 'rate_limited',
       });
 
@@ -200,13 +205,13 @@ serve(async (req) => {
     }
 
     // 7. Registro de uso
-    await recordAiUsage(supabaseClient, {
+    await recordAiUsage({
       houseId,
       memberId,
       feature: 'assistant',
-      model: provider.effectiveModel,
-      tokensIn: 0,
-      tokensOut: aiResponse.tokensUsed || 0,
+      model: aiResponse.model ?? provider.effectiveModel,
+      usage: aiResponse.usage,
+      ownKey: hasCustomKey,
       status: 'success',
     });
 
@@ -221,6 +226,12 @@ serve(async (req) => {
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   } catch (error: any) {
+    if (error instanceof AiDisabledError) {
+      return new Response(
+        JSON.stringify(aiDisabledBody(error)),
+        { status: error.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
     if (error instanceof HttpError) {
       return new Response(
         JSON.stringify({ success: false, error: error.message }),

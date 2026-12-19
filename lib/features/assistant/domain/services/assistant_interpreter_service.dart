@@ -103,6 +103,9 @@ class AssistantInterpreterService {
     final client = supabaseClient;
     final isDemo = authRepository?.isDemoMode ?? false;
 
+    // IA desligada no painel (ou teto de gasto): o entendimento local responde e avisa
+    String? aiOffNotice;
+
     // Sem a permissão da IA, vale só o entendimento local
     if (client != null && !isDemo && await AiConsent.request()) {
       final userApiKey = await aiConfigService?.getUserApiKey();
@@ -188,6 +191,10 @@ class AssistantInterpreterService {
           }
         }
       } on FunctionException catch (fe) {
+        final details = fe.details;
+        if (fe.status == 503 && details is Map && details['code'] == 'ai_disabled') {
+          aiOffNotice = details['error'] as String?;
+        }
         if (fe.status == 429) {
           final isCustom = (userApiKey != null && userApiKey.isNotEmpty);
           if (isCustom) {
@@ -222,7 +229,14 @@ class AssistantInterpreterService {
     // =========================================================================
     // 3. FALLBACK LOCAL DETERMINÍSTICO (Offline / Demo / Testes)
     // =========================================================================
-    return _interpretLocally(query, cycle, effectiveMemberId, history: history);
+    final local = await _interpretLocally(query, cycle, effectiveMemberId, history: history);
+    if (aiOffNotice == null || aiOffNotice.isEmpty) return local;
+    return NaturalLanguageInterpretation(
+      textResponse: 'ℹ️ $aiOffNotice\n\n${local.textResponse}',
+      actions: local.actions,
+      suggestions: local.suggestions,
+      usingCustomKey: local.usingCustomKey,
+    );
   }
 
   /// Processamento local determinístico via regras e regex.

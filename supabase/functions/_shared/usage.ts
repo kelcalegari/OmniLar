@@ -1,12 +1,16 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8';
 import type { UserClient } from './auth.ts';
+import { type AiTokenUsage, costUsd, EMPTY_USAGE } from './ai_pricing.ts';
 
 export interface AiUsageRecord {
   houseId: string;
   memberId: string;
-  feature: 'capture' | 'import' | 'assistant';
+  feature: 'capture' | 'import' | 'assistant' | 'nfce';
   model: string;
-  tokensIn?: number;
-  tokensOut?: number;
+  /** Tokens lidos do Gemini (ausente em falha antes da resposta). */
+  usage?: AiTokenUsage;
+  /** O pedido usou a chave do próprio usuário: não entra no gasto do app. */
+  ownKey: boolean;
   status: 'success' | 'rate_limited' | 'error';
 }
 
@@ -76,22 +80,29 @@ export async function checkAiDailyQuota(
 }
 
 /**
- * Registra o consumo de IA na tabela public.ai_usage para auditoria e controle de limites.
+ * Registra o consumo de IA em public.ai_usage (limite da casa, painel e teto
+ * de gasto). Gravado com a chave de serviço: desde a 0134 o usuário não grava
+ * nessa tabela, para ninguém inserir custo falso.
  */
-export async function recordAiUsage(
-  supabaseClient: UserClient,
-  record: AiUsageRecord,
-): Promise<void> {
+export async function recordAiUsage(record: AiUsageRecord): Promise<void> {
   try {
-    await supabaseClient.from('ai_usage').insert({
+    const usage = record.usage ?? EMPTY_USAGE;
+    const service = createClient(Deno.env.get('SUPABASE_URL') || '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '', {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { error } = await service.from('ai_usage').insert({
       house_id: record.houseId,
       member_id: record.memberId,
       feature: record.feature,
       model: record.model,
-      tokens_in: record.tokensIn || 0,
-      tokens_out: record.tokensOut || 0,
+      tokens_in: usage.input,
+      tokens_out: usage.output,
+      tokens_cached: usage.cached,
+      cost_usd: record.ownKey ? 0 : costUsd(record.model, usage),
+      key_source: record.ownKey ? 'own' : 'app',
       status: record.status,
     });
+    if (error) console.warn('Falha ao registrar ai_usage:', error.message);
   } catch (err) {
     console.warn('Falha silenciosa ao registrar ai_usage:', err);
   }
