@@ -9,7 +9,6 @@ import '../utils/responsive.dart';
 import 'house_switcher_sheet.dart';
 import 'omni_logo.dart';
 import 'smart_fab.dart';
-import 'theme_toggle_button.dart';
 
 class ScaffoldWithNavBar extends StatelessWidget {
   const ScaffoldWithNavBar({
@@ -163,17 +162,9 @@ class ScaffoldWithNavBar extends StatelessWidget {
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Tooltip(
-                          message: 'Omni Cloud • Conectado',
-                          child: Icon(Icons.circle, size: 8, color: Colors.green),
-                        ),
-                        SizedBox(width: 8),
-                        ThemeToggleButton(),
-                      ],
+                    child: Tooltip(
+                      message: 'Omni Cloud • Conectado',
+                      child: Icon(Icons.circle, size: 8, color: Colors.green),
                     ),
                   ),
                 ),
