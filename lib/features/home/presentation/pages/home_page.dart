@@ -9,7 +9,6 @@ import '../../../../core/utils/responsive.dart';
 import '../../../../core/widgets/privacy_toggle.dart';
 import '../../../../core/widgets/responsive_container.dart';
 import '../../../../core/widgets/save_feedback.dart';
-import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../../../core/widgets/house_switcher_sheet.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../reconciliation/domain/repositories/import_repository.dart';
@@ -186,7 +185,6 @@ class _HomePageContentState extends State<_HomePageContent> {
               context.push('/casa/transacoes', extra: cycle);
             },
           ),
-          const ThemeToggleButton(),
           const PrivacyToggleButton(),
           const NotificationBellButton(),
         ],

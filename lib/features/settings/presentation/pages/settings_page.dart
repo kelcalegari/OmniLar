@@ -49,7 +49,6 @@ import '../../../notifications/presentation/widgets/notification_preferences_blo
 import '../../../../core/domain/value_objects/money.dart';
 import '../../../../core/widgets/recurrence_scope_dialog.dart';
 import '../../../../core/theme/theme_cubit.dart';
-import '../../../../core/widgets/theme_toggle_button.dart';
 import '../widgets/ai_key_config_sheet.dart';
 import '../widgets/account_security_panel.dart';
 import '../widgets/house_management_panel.dart';
@@ -2356,7 +2355,6 @@ class _SettingsPageState extends State<SettingsPage> {
             tooltip: 'Alternar Casa',
             onPressed: () => HouseSwitcherSheet.show(context),
           ),
-          const ThemeToggleButton(),
         ],
       ),
       body: BlocBuilder<AuthCubit, AuthState>(

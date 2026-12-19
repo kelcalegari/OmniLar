@@ -389,7 +389,7 @@ O plano define os limites da conta: leituras de IA por dia, quantas casas, morad
 Use pelo navegador em omnilar.web.app. Atalhos: Ctrl + F para buscar, arrastar arquivo para importar.
 
 ## Aparência
-Ajustes › Aplicativo › Aparência & Tema: sistema, claro ou escuro.
+Ajustes › Aplicativo › Aparência & Tema: sistema, claro ou escuro. A troca de tema fica só aí; o cabeçalho das telas não tem mais o botão de sol/lua.
 
 ## Sem internet
 - O app abre com a última cópia salva no aparelho (cifrada).
