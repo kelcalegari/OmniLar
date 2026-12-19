@@ -304,3 +304,24 @@ revoke execute on function public.admin_get_ai_controls() from public, anon;
 revoke execute on function public.admin_set_ai_controls(boolean, text[], boolean, numeric, numeric, jsonb) from public, anon;
 grant execute on function public.admin_get_ai_controls() to authenticated;
 grant execute on function public.admin_set_ai_controls(boolean, text[], boolean, numeric, numeric, jsonb) to authenticated;
+
+-- 7. Cache das respostas da Central de ajuda (support-ai, ação ask)
+-- A mesma pergunta (normalizada) com a mesma versão da base devolve a resposta
+-- guardada, sem chamar o Gemini. Guarda só o hash da pergunta, nunca o texto,
+-- e só respostas seguras (confident). Vale 7 dias; a própria função apaga os
+-- vencidos ao gravar um novo. Só a chave de serviço lê e grava.
+create table if not exists public.support_ai_answer_cache (
+  key text primary key,
+  answer jsonb not null,
+  hits integer not null default 0,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create index if not exists idx_support_ai_answer_cache_expires on public.support_ai_answer_cache (expires_at);
+alter table public.support_ai_answer_cache enable row level security;
+revoke all on public.support_ai_answer_cache from anon, authenticated;
+
+comment on table public.support_ai_answer_cache is 'Respostas da Central por hash da pergunta + versão da base (7 dias). Sem o texto da pergunta.';
+
+-- Resposta vinda do cache não chama a IA: registrada com model = 'cache' e custo 0
+comment on column public.support_ai_usage.model is 'Modelo do Gemini usado (o substituto rápido, se houve troca); ''cache'' = resposta guardada, sem chamar a IA.';

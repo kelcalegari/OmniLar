@@ -112,7 +112,13 @@ da casa da pessoa (valores, lançamentos, um ciclo específico), diga que a equi
 responder em breve e marque confident=false. Nunca peça senha, código ou dados bancários.
 Responda só JSON: {"answer": "texto", "confident": true|false}
 
-${SUPPORT_KNOWLEDGE}`;
+A base de conhecimento vem na mensagem, antes da dúvida: só os temas que têm a ver com ela.`;
+
+/** Dúvida do chamado com os temas da base que têm a ver com ela (ver selectKnowledge). */
+export function buildAnswerPrompt(title: string, conversation: string): string {
+  const base = selectKnowledge(`${title}\n${conversation}`);
+  return `BASE DE CONHECIMENTO (temas escolhidos para esta dúvida):\n${base}\n\n---\nTítulo: ${maskSupportText(title)}\n\n${conversation}`;
+}
 
 export function normalizeAnswer(raw: unknown): AnswerResult | null {
   const r = (raw ?? {}) as Record<string, unknown>;
@@ -158,11 +164,130 @@ uma frase, sugira perguntar à equipe e marque confident=false.
 Nunca peça senha, código ou dados bancários.
 Responda só JSON: {"answer": "texto", "confident": true|false, "topics": ["Título"]}
 
-${SUPPORT_KNOWLEDGE}`;
+A mensagem traz só os temas da base que parecem ter a ver com a pergunta. Se faltar
+o tema certo, marque confident=false. Todos os temas que existem na Central:
+${SUPPORT_TOPICS.map((t) => `- ${t}`).join('\n')}`;
 
-/** Pergunta da pessoa, limpa e com tamanho limitado. */
+/**
+ * Pergunta da pessoa, limpa e com tamanho limitado, com os temas da base que
+ * têm a ver com ela. Antes ia a base inteira (~10 mil tokens) em toda
+ * pergunta; com a seleção ficam uns 2 a 4 mil.
+ */
 export function buildAskPrompt(question: string): string {
-  return `Pergunta: ${maskSupportText(question).slice(0, 1000)}`;
+  const clean = maskSupportText(question).slice(0, 1000);
+  return `BASE DE CONHECIMENTO (temas escolhidos para esta pergunta):\n${selectKnowledge(clean)}\n\n---\nPergunta: ${clean}`;
+}
+
+// ------------------------------------------- Seleção de temas e cache do ask
+export interface KnowledgeTopic {
+  title: string;
+  text: string;
+}
+
+/** Os temas da base de usuário, cada um com o "# Título" e o texto até o próximo. */
+export function splitTopics(knowledge: string = SUPPORT_KNOWLEDGE): KnowledgeTopic[] {
+  const topics: KnowledgeTopic[] = [];
+  for (const chunk of knowledge.split(/\n(?=# )/)) {
+    const text = chunk.trim();
+    if (!text.startsWith('# ')) continue;
+    topics.push({ title: text.split('\n', 1)[0].slice(2).trim(), text });
+  }
+  return topics;
+}
+
+const STOPWORDS = new Set((
+  'que com como para por uma uns umas dos das nos nas num numa pelo pela pelos pelas ' +
+  'meu minha meus minhas seu sua seus suas ele ela eles elas voce voces isso esse essa este ' +
+  'esta aqui ali mas mais muito pouco tem ter tenho temos foi ser sou era sao esta estou ' +
+  'quando onde qual quais quem porque pois entao nao sim ainda depois antes sobre entre ' +
+  'fazer faco faz posso pode consigo quero queria preciso gostaria app omni lar dia hoje'
+).split(' '));
+
+/** Minúsculas, sem acento e sem pontuação, com espaços simples. */
+export function normalizeText(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Palavras que contam para a busca: sem as comuns e com plural simples cortado. */
+export function keywords(text: string): string[] {
+  const words = new Set<string>();
+  for (const w of normalizeText(text).split(' ')) {
+    if (w.length < 3 || STOPWORDS.has(w)) continue;
+    words.add(w.length > 4 ? w.replace(/(oes|aes|es|s)$/, '') : w);
+  }
+  return [...words];
+}
+
+const TOPIC_INDEX = splitTopics().map((t) => ({
+  ...t,
+  titleNorm: normalizeText(t.title),
+  bodyNorm: normalizeText(t.text),
+}));
+
+/** Tema com o mapa das telas: vai sempre junto, ajuda a indicar caminhos. */
+const ALWAYS_TOPIC = 'Visão geral do Omni Lar';
+/** Usado quando nenhuma palavra bate: as dúvidas mais comuns. */
+const FALLBACK_TOPIC = 'Perguntas frequentes';
+
+/**
+ * Os temas da base que têm a ver com [text]: a visão geral e os 3 com mais
+ * palavras em comum (palavra no título vale mais), sem passar de [maxChars].
+ * Nenhuma palavra em comum: visão geral e perguntas frequentes.
+ */
+export function selectKnowledge(text: string, maxChars = 14_000, maxTopics = 3): string {
+  const words = keywords(text);
+  const scored = TOPIC_INDEX.map((t) => {
+    let score = 0;
+    for (const w of words) {
+      if (t.titleNorm.includes(w)) score += 3;
+      if (t.bodyNorm.includes(w)) score += 1;
+    }
+    return { t, score };
+  })
+    .filter((x) => x.score > 0 && x.t.title !== ALWAYS_TOPIC)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, maxTopics)
+    .map((x) => x.t);
+
+  const chosen = [
+    ...TOPIC_INDEX.filter((t) => t.title === ALWAYS_TOPIC),
+    ...(scored.length ? scored : TOPIC_INDEX.filter((t) => t.title === FALLBACK_TOPIC)),
+  ];
+  const parts: string[] = [];
+  let size = 0;
+  for (const t of chosen) {
+    if (parts.length && size + t.text.length > maxChars) break;
+    parts.push(t.text);
+    size += t.text.length + 2;
+  }
+  return parts.join('\n\n');
+}
+
+/** Respostas da Central guardadas por 7 dias (só as seguras). */
+export const ASK_CACHE_TTL_MS = 7 * 24 * 3600 * 1000;
+
+/**
+ * Chave do cache: hash da pergunta normalizada e da versão da base. Mudou a
+ * base, mudam as chaves e as respostas antigas deixam de valer. A pergunta
+ * em si não é guardada.
+ */
+export async function askCacheKey(question: string, knowledge: string = SUPPORT_KNOWLEDGE): Promise<string> {
+  return sha256(`${await sha256(knowledge)}|${normalizeText(question)}`);
+}
+
+async function sha256(text: string): Promise<string> {
+  return sha256Bytes(new TextEncoder().encode(text));
+}
+
+async function sha256Bytes(data: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export function normalizeAsk(raw: unknown, knownTopics: string[] = SUPPORT_TOPICS): AskResult | null {

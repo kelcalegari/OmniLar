@@ -4,8 +4,13 @@ import {
   ANALYZE_SYSTEM,
   describeAiError,
   ANSWER_SYSTEM,
+  askCacheKey,
   ASK_SYSTEM,
+  buildAnswerPrompt,
   buildAskPrompt,
+  keywords,
+  selectKnowledge,
+  splitTopics,
   formatConversation,
   formatLogs,
   maskSupportText,
@@ -63,8 +68,11 @@ Deno.test('formatConversation avisa do print de tela', () => {
 });
 
 Deno.test('as instruções levam a base de ajuda gerada', () => {
-  assert(ANSWER_SYSTEM.includes('# Fechamento do ciclo (Super Pix)'));
-  assert(!ANSWER_SYSTEM.includes('# Registros técnicos e erros comuns'));
+  // Resposta automática: a base vai na mensagem, só com os temas da dúvida
+  const prompt = buildAnswerPrompt('Fechamento', 'Como faço o Super Pix do fechamento do ciclo?');
+  assert(prompt.includes('# Fechamento do ciclo (Super Pix)'));
+  assert(!prompt.includes('# Registros técnicos e erros comuns'));
+  assert(!ANSWER_SYSTEM.includes('# Fechamento do ciclo (Super Pix)'));
   assert(ANALYZE_SYSTEM.includes('# Fechamento do ciclo (Super Pix)'));
   assert(ANALYZE_SYSTEM.includes('# Registros técnicos e erros comuns'));
 });
@@ -98,10 +106,45 @@ Deno.test('normalizeAsk sem resposta devolve null e sem confident é inseguro', 
   assertEquals(normalizeAsk({ answer: 'x', topics: 'nada' })?.topics, []);
 });
 
-Deno.test('pergunta da Central sai limpa e o prompt traz a base', () => {
+Deno.test('pergunta da Central sai limpa e o prompt traz só os temas dela', () => {
   assert(!buildAskPrompt('meu e-mail é ana@exemplo.com').includes('ana@exemplo.com'));
-  assert(ASK_SYSTEM.includes('Fechamento do Ciclo'));
   assert(ASK_SYSTEM.includes('"topics"'));
+  // As instruções listam todos os títulos, sem o texto dos temas
+  for (const t of SUPPORT_TOPICS) assert(ASK_SYSTEM.includes(`- ${t}`));
+  assert(ASK_SYSTEM.length < 4000);
+  const prompt = buildAskPrompt('Como convido um morador novo para a casa?');
+  assert(prompt.includes('# Casa, moradores e permissões'));
+  assert(prompt.includes('# Visão geral do Omni Lar'));
+  assert(prompt.length < 15_000);
+});
+
+Deno.test('splitTopics separa os temas da base de usuário', () => {
+  const topics = splitTopics();
+  assertEquals(topics.map((t) => t.title), SUPPORT_TOPICS);
+  assert(topics.every((t) => t.text.startsWith(`# ${t.title}`)));
+});
+
+Deno.test('keywords ignora acento, palavras comuns e plural simples', () => {
+  assertEquals(keywords('Como eu pago as faturas do cartão?'), ['pago', 'fatura', 'cartao']);
+});
+
+Deno.test('selectKnowledge escolhe pelos assuntos e cai nas perguntas frequentes', () => {
+  const emprestimo = selectKnowledge('Registrei errado um empréstimo para o morador');
+  assert(emprestimo.includes('# Empréstimos entre moradores'));
+  const nada = selectKnowledge('xyzw');
+  assert(nada.startsWith('# Visão geral do Omni Lar'));
+  assert(nada.includes('# Perguntas frequentes'));
+  // Média bem menor que a base inteira (~38 mil caracteres)
+  const amostras = ['caixinha meta', 'notificação não chega', 'importar fatura pdf', 'fôlego negativo', 'plano premium'];
+  const media = amostras.map((q) => selectKnowledge(q).length).reduce((a, b) => a + b, 0) / amostras.length;
+  assert(media < 12_000, `média ${media}`);
+});
+
+Deno.test('askCacheKey ignora maiúsculas, acento e pontuação, e muda com a base', async () => {
+  const a = await askCacheKey('Como convido um morador?');
+  assertEquals(a, await askCacheKey('como  CONVIDO um morador'));
+  assert(a !== await askCacheKey('Como convido um morador?', 'outra base'));
+  assertEquals(a.length, 64);
 });
 
 Deno.test('describeAiError mostra a causa real só na análise do admin', () => {
