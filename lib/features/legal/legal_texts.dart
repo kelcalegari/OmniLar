@@ -1,15 +1,15 @@
 /// Termos de uso e política de privacidade (decisão 13 de plano_proximas_frentes.md).
 ///
-/// Redigidos a partir de como o app funciona em 17/10/2026 (revisados em 18/12/2026); precisam de revisão
+/// Redigidos a partir de como o app funciona em 17/10/2026 (revisados em 19/12/2026); precisam de revisão
 /// jurídica antes da abertura ao público. Mudou o texto de forma relevante?
 /// Troque [kLegalVersion]: quem já aceitou a versão anterior aceita de novo.
 library;
 
 /// Versão vigente dos dois textos (data da redação).
-const kLegalVersion = '2026-12-18';
+const kLegalVersion = '2026-12-19';
 
 /// Data da versão, por extenso, para mostrar nas páginas.
-const kLegalVersionLabel = '18 de dezembro de 2026';
+const kLegalVersionLabel = '19 de dezembro de 2026';
 
 /// Quem responde pelo app e pelos dados. Sem CNPJ por enquanto: a pessoa física
 /// do dono. Ao abrir o CNPJ, troque aqui (os dois textos usam estes valores).
@@ -72,9 +72,23 @@ const termsOfUse = LegalDocument(
           'inalterados os lançamentos contábeis, valores e categorias no histórico da casa.',
       'O funcionamento e os detalhes sobre privacidade estão na Política de privacidade.',
     ]),
-    LegalSection('6. Planos', [
+    LegalSection('6. Planos e pagamento', [
       'O app tem os planos Free e Premium, com limites diferentes (por exemplo, de moradores, casas, projetos '
-          'e leituras por IA). Os limites e as condições podem mudar; mudanças relevantes são avisadas antes.',
+          'e leituras por IA). O plano Free não tem custo.',
+      'Antes de contratar o Premium, o app mostra o preço, o período (mensal ou anual), o que o plano inclui e '
+          'como o pagamento é feito. O pagamento é processado pela loja de aplicativos ou pelo meio de pagamento '
+          'indicado na tela da contratação; o Omni Lar não recebe o número do seu cartão.',
+      'A assinatura é renovada automaticamente ao fim de cada período, pelo mesmo preço, até você cancelar. '
+          'Você pode cancelar a qualquer momento, pelo app ou pela loja onde contratou, sem multa: o Premium '
+          'continua até o fim do período já pago e não é renovado.',
+      'Direito de arrependimento: você pode desistir da contratação em até 7 dias depois de contratar ou de '
+          'cada renovação, com devolução integral do valor pago (art. 49 do Código de Defesa do Consumidor). '
+          'Peça pelo app, pela loja ou pelo e-mail $kLegalContactEmail.',
+      'Se o preço ou o que o plano inclui mudar, avisamos com pelo menos 30 dias de antecedência, e a mudança só '
+          'vale a partir da renovação seguinte. Você pode cancelar antes dela.',
+      'Se o Premium acabar (por cancelamento ou falta de pagamento), a conta volta ao plano Free. Nenhum dado é '
+          'apagado: o que passar dos limites do Free fica guardado e visível, mas não dá para criar mais até '
+          'voltar ao Premium ou ficar dentro do limite.',
     ]),
     LegalSection('7. Uso adequado', [
       'Não é permitido usar o app para fins ilegais, tentar acessar dados de outras casas ou contas, '
