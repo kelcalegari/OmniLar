@@ -430,5 +430,8 @@ verify_jwt = true
 [functions.delete-account]
 verify_jwt = true
 
+[functions.ai-models]
+verify_jwt = true
+
 [functions.notify]
 verify_jwt = false

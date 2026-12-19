@@ -9,6 +9,9 @@ import 'package:omni_lar/features/admin/data/datasources/admin_datasource.dart';
 import 'package:omni_lar/features/admin/data/datasources/mock_admin_datasource.dart';
 import 'package:omni_lar/features/admin/domain/entities/account_access.dart';
 import 'package:omni_lar/features/admin/domain/entities/admin_models.dart';
+import 'package:omni_lar/features/admin/data/datasources/ai_model_settings_datasource.dart';
+import 'package:omni_lar/features/admin/domain/entities/ai_model_settings.dart';
+import 'package:omni_lar/features/admin/presentation/cubit/ai_model_settings_cubit.dart';
 import 'package:omni_lar/features/admin/presentation/cubit/account_access_cubit.dart';
 import 'package:omni_lar/features/admin/presentation/pages/account_pending_page.dart';
 import 'package:omni_lar/features/admin/presentation/pages/admin_page.dart';
@@ -315,6 +318,62 @@ void main() {
     });
   });
 
+  group('Modelo da IA (migration 0131)', () {
+    test('Lê a escolha, a lista do Google e o aviso de troca automática', () {
+      final s = AiModelSettings.fromJson({
+        'settings': {
+          'defaultModel': 'gemini-3.5-flash',
+          'featureModels': {'support': 'gemini-3.1-flash-lite', 'desconhecido': 'x', 'capture': ''},
+          'lastFallback': {'from': 'gemini-1.5-flash', 'to': 'gemini-flash-latest', 'feature': 'support', 'at': '2026-12-19T03:00:00Z'},
+        },
+        'codeDefaultModel': 'gemini-3.1-flash-lite',
+        'models': [
+          {'id': 'gemini-3.5-flash', 'displayName': 'Gemini 3.5 Flash'},
+          {'id': 'gemini-4-pro-preview', 'preview': true},
+          {'semId': true},
+        ],
+      });
+      expect(s.featureModels, {AiFeature.support: 'gemini-3.1-flash-lite'});
+      expect(s.models.map((m) => m.id), ['gemini-3.5-flash', 'gemini-4-pro-preview']);
+      expect(s.models.last.preview, isTrue);
+      expect(s.effectiveModel(AiFeature.support), 'gemini-3.1-flash-lite');
+      expect(s.effectiveModel(AiFeature.import), 'gemini-3.5-flash');
+      expect(s.lastFallback?.from, 'gemini-1.5-flash');
+      expect(s.lastFallback?.feature, AiFeature.support);
+      expect(s.isAvailable('gemini-1.5-flash'), isFalse);
+
+      // Sem escolha do admin, vale o padrão do código
+      final empty = AiModelSettings.fromJson({'settings': {}, 'codeDefaultModel': 'gemini-3.1-flash-lite'});
+      expect(empty.effectiveModel(AiFeature.assistant), 'gemini-3.1-flash-lite');
+      expect(empty.isAvailable('qualquer'), isTrue, reason: 'sem lista, não dá para recusar');
+    });
+
+    test('Edita, salva e recusa modelo que saiu da lista', () async {
+      final cubit = AiModelSettingsCubit(MockAiModelSettingsDataSource());
+      await cubit.load();
+      expect(cubit.state.hasChanges, isFalse);
+
+      cubit.setDefault('gemini-3.5-flash');
+      cubit.setFeature(AiFeature.support, 'gemini-flash-latest');
+      expect(cubit.state.hasChanges, isTrue);
+      expect(await cubit.save(), isTrue);
+      expect(cubit.state.settings!.defaultModel, 'gemini-3.5-flash');
+      expect(cubit.state.settings!.featureModels, {AiFeature.support: 'gemini-flash-latest'});
+      expect(cubit.state.hasChanges, isFalse);
+
+      // Voltar o uso para o padrão tira do mapa
+      cubit.setFeature(AiFeature.support, null);
+      expect(cubit.state.draftFeatures, isEmpty);
+
+      cubit.setDefault('gemini-1.5-flash');
+      expect(await cubit.save(), isFalse);
+      expect(cubit.state.errorMessage, contains('gemini-1.5-flash'));
+
+      await cubit.test('gemini-3.5-flash');
+      expect(cubit.state.lastTest?.ok, isTrue);
+    });
+  });
+
   group('Tela do painel (modo demo)', () {
     setUpAll(() async {
       if (!sl.isRegistered<AccountAccessCubit>()) await initServiceLocator();
@@ -366,6 +425,27 @@ void main() {
       await tester.tap(find.text('Salvar'));
       await tester.pumpAndSettle();
       expect(find.text('Marina Demo agora é Free.'), findsOneWidget);
+    });
+
+    testWidgets('Configurações deixam escolher o modelo da IA pela lista do Google', (tester) async {
+      tester.view.physicalSize = const Size(1400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(const MaterialApp(home: AdminPage(initialTab: 'configuracoes')));
+      await tester.pumpAndSettle();
+      // Modelo da IA: começa no padrão do app e a lista do Google aparece no seletor
+      expect(find.text('Modelo da IA'), findsOneWidget);
+      expect(find.text('Padrão do app (gemini-3.1-flash-lite)'), findsOneWidget);
+      expect(find.textContaining('4 modelos'), findsOneWidget);
+      await tester.tap(find.text('Padrão do app (gemini-3.1-flash-lite)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gemini 3.5 Flash · gemini-3.5-flash').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar modelo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Modelo da IA salvo.'), findsOneWidget);
+      expect(find.textContaining('por Carlos Demo'), findsWidgets);
     });
 
     testWidgets('Recusar pede o motivo antes', (tester) async {

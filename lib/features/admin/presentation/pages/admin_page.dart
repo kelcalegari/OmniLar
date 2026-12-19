@@ -8,6 +8,7 @@ import '../../../../core/widgets/save_feedback.dart';
 import '../../domain/entities/account_access.dart';
 import '../../domain/entities/admin_models.dart';
 import '../cubit/admin_cubit.dart';
+import '../widgets/ai_model_section.dart';
 import '../../../support/presentation/widgets/admin_support_tab.dart';
 import '../../../../core/widgets/search_shortcut.dart';
 
@@ -882,6 +883,8 @@ class _SettingsTabState extends State<_SettingsTab> {
               style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
           ),
+        const Divider(height: 40),
+        const AiModelSection(),
         const Divider(height: 40),
         const Text('Limites dos planos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),

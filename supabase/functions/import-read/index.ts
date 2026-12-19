@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { corsHeaders } from '../_shared/cors.ts';
 import { GeminiProvider } from '../_shared/ai_provider.ts';
+import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { maskSensitiveData } from '../_shared/mask.ts';
 import { checkAiDailyQuota, recordAiUsage } from '../_shared/usage.ts';
 import { HttpError, requireHouseMember } from '../_shared/auth.ts';
@@ -203,7 +204,10 @@ serve(async (req) => {
       );
     }
 
-    const provider = new GeminiProvider(effectiveApiKey, effectiveModel);
+    // Chave própria usa o modelo escolhido em Ajustes; a chave do app usa o do painel /admin
+    const provider = hasCustomKey
+      ? new GeminiProvider(effectiveApiKey, effectiveModel)
+      : new GeminiProvider(undefined, await appModelFor('import'), { onModelFallback: fallbackRecorder('import') });
     const recordSuccess = (tokens?: number) =>
       recordAiUsage(supabaseClient, {
         houseId,

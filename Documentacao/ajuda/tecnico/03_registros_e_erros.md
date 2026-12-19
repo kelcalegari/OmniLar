@@ -14,7 +14,7 @@ Os registros já chegam limpos: tokens, e-mails, CPF, cartão, telefone, boleto 
 - **Mensagem sobre plano ("No plano Free...")**: limite de casas, moradores ou projetos do plano, vindo do banco.
 - **"settlement_data_version" ou pedido de revisão no fechamento**: alguém lançou algo enquanto o fechamento estava aberto; recarregar e fechar de novo.
 - **Ciclo fechado**: tentativa de lançar, editar ou importar em ciclo fechado. Resolver reabrindo o ciclo ou lançando ajuste no ciclo atual.
-- **429 / "limite de leituras"**: cota diária de IA da casa. **503 / "ocupada"**: Gemini sobrecarregado, temporário.
+- **429 / "limite de leituras"**: cota diária de IA da casa. **503 / "ocupada"**: Gemini sobrecarregado, temporário. **404 do Gemini**: modelo desativado; a IA troca sozinha por outro e o aviso aparece em /admin › Configurações › Modelo da IA (escolher outro e salvar tira o aviso).
 - **Sefaz**: nota ainda não disponível, estado sem consulta automática (SC) ou Sefaz fora do ar; o app pede foto.
 - **SocketException / ClientException / timeout**: sem rede ou rede instável; a fila offline reenvia lançamentos simples.
 - **Build antigo no Android**: o APK não se atualiza sozinho. Se o build do chamado é antigo e o problema já foi corrigido, a resposta é instalar o APK novo.
