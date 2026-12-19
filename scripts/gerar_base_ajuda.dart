@@ -62,6 +62,7 @@ const List<String> requiredTopics = [
   'Tela de Início',
   'Sem internet',
   'Ajuda e feedback',
+  'Central de ajuda',
 ];
 
 /// Um arquivo da base, já normalizado.

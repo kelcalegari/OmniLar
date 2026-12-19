@@ -6,6 +6,7 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/logging/app_log.dart';
 import '../../../../core/logging/device_info.dart';
 import '../../../../core/utils/uuid.dart';
+import '../../domain/entities/help_article.dart';
 import '../../domain/entities/support_models.dart';
 import 'support_datasource.dart';
 
@@ -226,6 +227,13 @@ class SupabaseSupportDataSource implements SupportDataSource {
     if (result == null) throw const ServerFailure('A IA não devolveu a análise.');
     return SupportAnalysis.fromJson(result);
   }, 'Não foi possível analisar o chamado');
+
+  @override
+  Future<HelpAnswer> ask(String question) => _call(() async {
+    final result = await _invokeAi({'action': 'ask', 'question': question});
+    if (result == null) throw const ServerFailure('A IA não respondeu.');
+    return HelpAnswer.fromJson(result);
+  }, 'Não foi possível perguntar à IA agora');
 
   // --------------------------------------------------------------- Realtime
   Stream<void> _watch(String name, List<(String, PostgresChangeFilter?)> tables) {

@@ -5,6 +5,9 @@
 //                            parecidos do próprio usuário.
 // - answer   { ticketId }  → resposta automática a uma dúvida, gravada na
 //                            conversa como autor 'ai' (só no primeiro contato).
+// - ask      { question }  → Central de ajuda: responde na hora com base nos
+//                            temas e cita os títulos usados. Não abre
+//                            chamado nem guarda a pergunta.
 // - analyze  { ticketId }  → só administração: resume a conversa, lê os
 //                            registros técnicos e devolve causa provável,
 //                            evidências, próximos passos e um rascunho de
@@ -22,6 +25,8 @@ import {
   aiMessageBody,
   ANALYZE_SYSTEM,
   ANSWER_SYSTEM,
+  ASK_SYSTEM,
+  buildAskPrompt,
   buildAnalyzePrompt,
   buildSuggestPrompt,
   DAILY_LIMITS,
@@ -30,6 +35,7 @@ import {
   maskSupportText,
   normalizeAnalyze,
   normalizeAnswer,
+  normalizeAsk,
   normalizeSuggest,
   type SupportLogEntry,
   type SupportMessageRow,
@@ -68,7 +74,7 @@ serve(async (req) => {
     userId = userData.user.id;
 
     const body = await req.json().catch(() => ({}));
-    action = (['suggest', 'answer', 'analyze'] as const).find((a) => a === body?.action) ?? null;
+    action = (['suggest', 'answer', 'analyze', 'ask'] as const).find((a) => a === body?.action) ?? null;
     if (!action) throw new HttpError(400, 'Ação inválida.');
     ticketId = typeof body.ticketId === 'string' ? body.ticketId : null;
 
@@ -92,7 +98,21 @@ serve(async (req) => {
     );
     let result: unknown;
 
-    if (action === 'suggest') {
+    if (action === 'ask') {
+      const question = String(body.question ?? '').trim();
+      if (question.length < 5) throw new HttpError(400, 'Escreva a sua dúvida com um pouco mais de detalhe.');
+      if (question.length > 1000) throw new HttpError(400, 'A pergunta passou de 1.000 caracteres.');
+      const ai = await provider.generateChatJson({
+        systemInstruction: ASK_SYSTEM,
+        contents: [{ role: 'user', text: buildAskPrompt(question) }],
+        temperature: 0.2,
+      });
+      result = normalizeAsk(ai.data) ?? {
+        answer: 'Não achei isso nos temas da Central. Você pode perguntar à equipe.',
+        confident: false,
+        topics: [],
+      };
+    } else if (action === 'suggest') {
       const text = String(body.text ?? '').trim();
       if (text.length < 10) throw new HttpError(400, 'Escreva um pouco mais para a sugestão.');
       const { data: own } = await userClient

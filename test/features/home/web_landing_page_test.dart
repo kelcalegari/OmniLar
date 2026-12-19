@@ -40,6 +40,7 @@ void main() {
     expect(find.textContaining('Offline-First'), findsNothing);
     expect(find.textContaining('perfeitamente mesmo sem internet'), findsNothing);
     expect(find.text('Termos de uso'), findsOneWidget);
+    expect(find.text('Central de ajuda'), findsOneWidget);
     expect(find.text('Política de privacidade'), findsOneWidget);
     expect(find.text('Baixar para Android'), findsWidgets);
   });

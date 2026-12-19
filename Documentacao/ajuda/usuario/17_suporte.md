@@ -1,5 +1,13 @@
 # Ajuda e feedback (suporte)
 
+## Central de ajuda
+- Ajustes › **Central de ajuda** (também no topo de Ajuda e feedback e na busca dos Ajustes). Na web, o endereço omnilar.web.app/ajuda abre sem login.
+- Mostra todos os temas desta ajuda, as perguntas frequentes e uma busca que ignora acentos. Toque num tema para ler inteiro.
+- **Pergunte à IA**: escreva a dúvida e a IA responde na hora usando só esses temas. Embaixo da resposta aparece "Com base em:" com os temas usados; toque para abrir. Perguntar pede login e a permissão de IA.
+- Se a IA não tiver certeza, ou se a resposta depender dos dados da sua casa, aparece **Perguntar à equipe**: abre um chamado de dúvida com a sua pergunta já escrita. Esse chamado vai direto para a equipe, sem outra resposta automática.
+- A pergunta não abre chamado sozinha e não fica guardada. Limite: 30 perguntas por dia por pessoa. Na demonstração a pergunta não vai para a IA.
+
+## Chamados
 - Ajustes › **Ajuda e feedback**. Atalhos para relatar problema, sugerir melhoria, pedir funcionalidade e tirar dúvida.
 - Novo chamado: mensagem com várias linhas, título opcional e até 3 prints de tela. Em problema, a chave "Enviar registros técnicos" manda os registros dos últimos 30 minutos do aparelho, limpos de dados pessoais (sem e-mail, CPF, cartão, valores ou senhas). Dá para ver a prévia antes.
 - Na conversa dá para anexar print, mandar os registros depois (menu) e fechar ou reabrir o chamado. Mensagem nova reabre um chamado fechado.

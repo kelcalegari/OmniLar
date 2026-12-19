@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 
 import '../../../../core/logging/app_log.dart';
+import '../../domain/entities/help_article.dart';
 import '../../domain/entities/support_models.dart';
 import 'support_datasource.dart';
 
@@ -210,6 +211,14 @@ class MockSupportDataSource implements SupportDataSource {
       'A equipe do Omni Lar vai olhar o seu chamado e responder aqui.',
     );
   }
+
+  @override
+  Future<HelpAnswer> ask(String question) async => const HelpAnswer(
+    answer:
+        'Na demonstração a pergunta não é enviada à IA. Veja abaixo os temas que falam disso, ou abra um chamado '
+        'para ver como a conversa com a equipe funciona.',
+    confident: false,
+  );
 
   @override
   Future<SupportAnalysis> analyze(String ticketId) async => const SupportAnalysis(

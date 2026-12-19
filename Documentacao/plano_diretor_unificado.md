@@ -22,6 +22,7 @@ Reescrito em 17/10/2026 e atualizado em 18/12/2026. É o painel de cima do proje
 - **Fôlego e Fechamento:** boleto da casa pago da conta de um morador não sai do Caixa e vale como aporte dele, inclusive na baixa dos empréstimos do ciclo (PR #60 e #61).
 - **Privacidade:** Termos de uso e Política de Privacidade com novo aceite a cada versão (`kLegalVersion`, tela `/termos/aceite`), aviso de armazenamento na web e Sentry sem o conteúdo das telas (PR #61 e #62). Os textos ainda não passaram por advogado.
 - **Ajuda e feedback:** chamados de suporte dentro do app (problema, melhoria, funcionalidade e dúvida) com conversa de várias linhas, prints de tela, registros técnicos dos últimos 30 minutos limpos de dados pessoais, aba Suporte no painel admin e IA para sugerir, responder dúvidas e analisar problemas (0129, [modulo_suporte.md](modulo_suporte.md)).
+- **Central de ajuda:** rota `/ajuda` (Ajustes, Ajuda e feedback e landing, aberta sem login) com os temas de `Documentacao/ajuda/usuario/` lidos como assets, busca, perguntas frequentes e "Pergunte à IA" (ação `ask` da `support-ai`, cita os temas usados, 30 por dia). IA insegura oferece um chamado de dúvida já escrito (0132, [modulo_suporte.md](modulo_suporte.md)).
 - **Vitrine e demonstração:** landing reescrita com o que o app faz hoje, links de Termos, Política e APK, prévia do link para redes sociais; faixa fixa "você está na demonstração" com roteiro do que testar; estorno funcionando também no modo demo.
 
 ## 2. O que já funciona
@@ -82,7 +83,7 @@ Feito em 17/10/2026 e registrado em [plano_proximas_frentes.md](plano_proximas_f
 | [arquitetura_tecnica.md](arquitetura_tecnica.md) | Arquitetura (proposta original e, na seção 0, como ficou) e regras da IA |
 | [plano_notificacoes.md](plano_notificacoes.md) | Notificações: andamento, catálogo e decisões |
 | [plano_painel_admin.md](plano_painel_admin.md) | Aprovação de contas, planos e painel |
-| [modulo_suporte.md](modulo_suporte.md) | Ajuda e feedback: chamados, registros técnicos, prints, painel e IA do suporte |
+| [modulo_suporte.md](modulo_suporte.md) | Ajuda e feedback e Central de ajuda: chamados, registros técnicos, prints, painel, perguntas à IA e IA do suporte |
 | [plano_autenticacao.md](plano_autenticacao.md) | Cadastro, senha, e-mail e Google |
 | [plano_importacao_conciliacao.md](plano_importacao_conciliacao.md) | Importação de fatura e extrato |
 | [plano_relatorios_previa_ciclo.md](plano_relatorios_previa_ciclo.md) | Relatórios, prévia e exportação |

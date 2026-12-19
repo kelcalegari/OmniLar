@@ -9,6 +9,17 @@ Pedido de 18/12/2026. Canal para o usuário falar com a administração do Omni 
 - **Conversa** (`/suporte/:id`): mensagens com quebras de linha preservadas e texto selecionável. No celular, Enter pula linha e a mensagem sai pelo botão. No computador e na web, Enter envia e Shift+Enter pula linha. Dá para anexar print, mandar os registros recentes depois (menu) e fechar ou reabrir. Mensagem nova reabre um chamado fechado.
 - Aviso no sino e push quando a administração responde (`notify_account`, categoria `conta`).
 
+## Central de ajuda
+
+Pedido de 19/12/2026. Os mesmos temas que alimentam a IA, abertos para o usuário ler e perguntar.
+
+- **Rota `/ajuda`** (Ajustes › Central de ajuda, card no topo de `/suporte` e busca dos Ajustes). Pública: abre com ou sem login, inclusive na web. Tema inteiro em `/ajuda/:id`, onde `id` é o nome do arquivo sem `.md` (ex.: `/ajuda/05_folego`). `/ajuda?busca=...` já abre com a busca.
+- **Fonte única**: o pubspec declara `Documentacao/ajuda/usuario/` como asset e o app lê os `.md` direto (`HelpArticlesRepository`). Não há cópia nem geração do lado do app: mudou o `.md`, mudam a Central e, depois do script, a IA. O teste `test/features/support/help_center_test.dart` confere que todo `.md` vira tema.
+- Lista de temas, **perguntas frequentes** (linhas `**Pergunta?**` seguidas da resposta, hoje do tema 18) e **busca local** sem acento (título pesa mais que seções, que pesam mais que o texto).
+- **Pergunte à IA** (`support-ai`, ação `ask`): responde só com a base de usuário e devolve `topics`, os títulos `# ` dos temas usados. O servidor descarta título que não existe (`normalizeAsk`) e o app liga cada título ao artigo. Sem citação, o app mostra os temas da busca local pela própria pergunta. Pede login e consentimento de IA.
+- **IA insegura** (`confident=false`) ou erro: botão **Perguntar à equipe** abre `/suporte/novo?tipo=duvida&texto=...&ia=0`, com a pergunta escrita. `ia=0` evita uma segunda resposta automática no chamado. Com resposta segura, fica um "Não resolveu? Perguntar à equipe" discreto.
+- A pergunta não abre chamado e não é gravada; só o uso entra em `support_ai_usage` (ação `ask`, migration 0132, 30 por dia por pessoa). Na demonstração, `MockSupportDataSource.ask` não chama a IA.
+
 ## O que a administração vê
 
 - Aba **Suporte** no `/admin`, com filtro por situação (aberto, respondido, fechado) e tipo, nome e e-mail de quem abriu e marca de não lido.
@@ -34,8 +45,9 @@ Pedido de 18/12/2026. Canal para o usuário falar com a administração do Omni 
 
 - `suggest`: tipo, título e chamados abertos parecidos do próprio usuário. Só roda se o consentimento de IA já foi dado, sem perguntar no meio da digitação.
 - `answer`: resposta automática a dúvida, só no primeiro contato, gravada como autor `ai` e sempre identificada. A base vem de [`ajuda/usuario/`](ajuda/README.md), gerada em `supabase/functions/support-ai/knowledge.ts` por `dart run scripts/gerar_base_ajuda.dart` (o teste `test/support_ai/support_knowledge_test.dart` confere a sincronia). Se a resposta depender dos dados da casa, a IA passa para a equipe.
+- `ask`: pergunta da Central de ajuda, sem chamado. Resposta, `confident` e `topics` (títulos dos temas usados, conferidos contra `SUPPORT_TOPICS`).
 - `analyze`: só administração. Recebe a base de usuário e também a técnica ([`ajuda/tecnico/`](ajuda/README.md)): arquitetura, regras financeiras por dentro e como ler os registros.
-- Usa só a chave do app (`GEMINI_API_KEY`), nunca a chave pessoal do usuário. O modelo é o do painel /admin › Configurações › Modelo da IA (tabela `ai_settings`, migration 0131); `AI_MODEL_SUPPORT` ficou só como reserva quando o admin não escolheu nada. Texto mascarado antes de sair (`maskSupportText`), prints não vão para a IA. Limite diário por pessoa em `support_ai_usage` (40 sugestões, 15 respostas, 200 análises).
+- Usa só a chave do app (`GEMINI_API_KEY`), nunca a chave pessoal do usuário. O modelo é o do painel /admin › Configurações › Modelo da IA (tabela `ai_settings`, migration 0131); `AI_MODEL_SUPPORT` ficou só como reserva quando o admin não escolheu nada. Texto mascarado antes de sair (`maskSupportText`), prints não vão para a IA. Limite diário por pessoa em `support_ai_usage` (40 sugestões, 15 respostas, 30 perguntas da Central, 200 análises).
 - Testes: `deno test supabase/functions/support-ai/logic_test.ts`.
 
 ## Pendências
