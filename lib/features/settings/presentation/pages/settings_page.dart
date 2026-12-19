@@ -2670,6 +2670,16 @@ class _SettingsPageState extends State<SettingsPage> {
                     style: const TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ),
+              // Central de ajuda: temas e perguntas à IA (mesma base da IA do suporte)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/ajuda'),
+                  icon: const Icon(Icons.menu_book_rounded),
+                  label: const Text('Central de ajuda'),
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                ),
+              ),
               // Ajuda e feedback: chamados de suporte (migration 0129)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

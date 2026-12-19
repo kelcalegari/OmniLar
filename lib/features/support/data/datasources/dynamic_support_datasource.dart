@@ -1,4 +1,5 @@
 import '../../../../core/logging/app_log.dart';
+import '../../domain/entities/help_article.dart';
 import '../../domain/entities/support_models.dart';
 import 'support_datasource.dart';
 
@@ -64,4 +65,7 @@ class DynamicSupportDataSource implements SupportDataSource {
 
   @override
   Future<SupportAnalysis> analyze(String ticketId) => _active.analyze(ticketId);
+
+  @override
+  Future<HelpAnswer> ask(String question) => _active.ask(question);
 }

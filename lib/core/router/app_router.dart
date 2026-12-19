@@ -22,6 +22,7 @@ import '../../features/admin/presentation/cubit/account_access_cubit.dart';
 import '../../features/admin/presentation/pages/account_pending_page.dart';
 import '../../features/admin/presentation/pages/admin_page.dart';
 import '../../features/support/domain/entities/support_models.dart';
+import '../../features/support/presentation/pages/help_center_page.dart';
 import '../../features/support/presentation/pages/new_support_ticket_page.dart';
 import '../../features/support/presentation/pages/support_chat_page.dart';
 import '../../features/support/presentation/pages/support_home_page.dart';
@@ -91,11 +92,15 @@ class AppRouter {
       final isAccountPending = location == '/conta/em-analise';
       final isAdmin = location == '/admin';
       final isLegalPage = location == '/termos' || location == '/privacidade';
+      final isHelpCenter = location == '/ajuda' || location.startsWith('/ajuda/');
       final isTermsGate = location == '/termos/aceite';
       final isArchivedHouse = location == '/casa-arquivada';
 
       // Termos e Política: páginas públicas, abertas com ou sem login
       if (isLegalPage) return null;
+
+      // Central de ajuda: os temas abrem com ou sem login (perguntar à IA pede conta)
+      if (isHelpCenter) return null;
 
       // 0. Enquanto estiver na rota de Splash, deixa a SplashPage coordenar o warm-up suave
       if (isSplash) {
@@ -268,6 +273,21 @@ class AppRouter {
           ),
         ],
       ),
+      // Central de ajuda: temas de Documentacao/ajuda/usuario e perguntas à IA
+      GoRoute(
+        path: '/ajuda',
+        name: 'help_center',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => HelpCenterPage(initialQuery: state.uri.queryParameters['busca']),
+        routes: [
+          GoRoute(
+            path: ':id',
+            name: 'help_article',
+            parentNavigatorKey: _rootNavigatorKey,
+            builder: (context, state) => HelpArticlePage(articleId: state.pathParameters['id']!),
+          ),
+        ],
+      ),
       // Ajuda e feedback (chamados de suporte)
       GoRoute(
         path: '/suporte',
@@ -281,7 +301,12 @@ class AppRouter {
             parentNavigatorKey: _rootNavigatorKey,
             builder: (context, state) {
               final kind = state.uri.queryParameters['tipo'];
-              return NewSupportTicketPage(initialKind: kind == null ? null : SupportKind.fromValue(kind));
+              return NewSupportTicketPage(
+                initialKind: kind == null ? null : SupportKind.fromValue(kind),
+                initialText: state.uri.queryParameters['texto'],
+                // Vindo da Central de ajuda a IA já respondeu: vai direto para a equipe
+                autoAnswer: state.uri.queryParameters['ia'] != '0',
+              );
             },
           ),
           GoRoute(

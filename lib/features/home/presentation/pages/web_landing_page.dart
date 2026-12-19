@@ -532,6 +532,13 @@ class WebLandingPage extends StatelessWidget {
                       );
                     },
                   ),
+                  const SizedBox(height: 24),
+                  // Central de ajuda: os mesmos temas que a IA do suporte usa, abertos sem login
+                  TextButton.icon(
+                    onPressed: () => context.push('/ajuda'),
+                    icon: const Icon(Icons.menu_book_rounded),
+                    label: const Text('Ficou com dúvida? Veja a Central de ajuda, com perguntas respondidas na hora'),
+                  ),
                   const SizedBox(height: 80),
 
                   // 3.5 NO CELULAR
@@ -675,6 +682,7 @@ class WebLandingPage extends StatelessWidget {
                         Wrap(
                           spacing: 4,
                           children: [
+                            _footerLink(isDark, 'Central de ajuda', () => context.push('/ajuda')),
                             _footerLink(isDark, 'Termos de uso', () => context.push('/termos')),
                             _footerLink(isDark, 'Política de privacidade', () => context.push('/privacidade')),
                             _footerLink(isDark, 'Baixar para Android', AppDownloadConfig.downloadApk),

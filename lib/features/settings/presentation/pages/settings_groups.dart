@@ -1661,6 +1661,13 @@ extension _SettingsSearch on _SettingsPageState {
         action: () => _confirmSignOut(context),
       ),
       _SearchEntry(
+        title: 'Central de ajuda',
+        where: 'Suporte',
+        icon: Icons.menu_book_rounded,
+        keywords: const ['ajuda', 'manual', 'tutorial', 'como usar', 'perguntas frequentes', 'faq', 'dúvida', 'duvida', 'artigos'],
+        action: () => context.push('/ajuda'),
+      ),
+      _SearchEntry(
         title: 'Ajuda e feedback',
         where: 'Suporte',
         icon: Icons.support_agent_rounded,

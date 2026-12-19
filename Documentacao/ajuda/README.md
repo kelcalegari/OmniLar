@@ -7,6 +7,8 @@
 | `usuario/` | Resposta automática a dúvidas e análise de chamados no `/admin` | O que o app faz, onde fica cada coisa e as regras, em linguagem de usuário |
 | `tecnico/` | Só a análise de chamados no `/admin` | Como o app funciona por dentro, para achar a causa provável de um problema |
 
+Os arquivos de `usuario/` também aparecem para o usuário, do jeito que estão, na **Central de ajuda** do app (`/ajuda`, aberta sem login na web). Cada arquivo é um tema; o título `# ` é o nome do tema e é por ele que a IA cita de onde tirou a resposta. Mudar o título muda a citação, então mantenha nomes claros e únicos.
+
 ## Como atualizar
 
 1. Edite ou crie o `.md` do tema em `usuario/` (ou `tecnico/`). Os arquivos entram na ordem do nome, por isso o prefixo numérico.
@@ -26,5 +28,7 @@
 - Diga o caminho nas telas com `›` (ex.: Ajustes › Casa) usando os nomes que aparecem no app.
 - Escreva o que o app faz hoje. Ideia, plano ou coisa ainda não publicada não entra.
 - Sem dados pessoais, nomes de moradores reais, chaves ou endereços internos.
+- Use só o Markdown que a Central mostra: `##` e `###`, listas com `- ` (um nível de recuo) ou `1. `, tabelas, `**negrito**` e `código`. Links e imagens não aparecem.
+- Pergunta frequente é uma linha `**Pergunta?**` seguida da resposta nas linhas de baixo. A Central mostra essas perguntas em destaque.
 - Cada arquivo começa com um título `# ` e fica abaixo de uns 6 KB. A base inteira (`usuario/` + `tecnico/`) tem que ficar abaixo de 120 KB, conferido no teste.
 - Um tema novo que deva ser sempre coberto entra também na lista `requiredTopics` de `scripts/gerar_base_ajuda.dart`.

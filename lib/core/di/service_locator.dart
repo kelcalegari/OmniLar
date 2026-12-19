@@ -105,8 +105,10 @@ import '../../features/support/data/datasources/dynamic_support_datasource.dart'
 import '../../features/support/data/datasources/mock_support_datasource.dart';
 import '../../features/support/data/datasources/supabase_support_datasource.dart';
 import '../../features/support/data/datasources/support_datasource.dart';
+import '../../features/support/data/help_articles_repository.dart';
 import '../../features/support/data/support_image_picker.dart';
 import '../../features/support/domain/entities/support_models.dart';
+import '../../features/support/presentation/cubit/help_center_cubit.dart';
 import '../../features/support/presentation/cubit/new_support_ticket_cubit.dart';
 import '../../features/support/presentation/cubit/support_chat_cubit.dart';
 import '../../features/support/presentation/cubit/support_list_cubit.dart';
@@ -436,6 +438,9 @@ Future<void> initServiceLocator() async {
     return mock;
   });
   sl.registerLazySingleton<SupportImagePicker>(() => const SupportImagePicker());
+  // Central de ajuda: temas de Documentacao/ajuda/usuario (assets) e pergunta à IA
+  sl.registerLazySingleton<HelpArticlesRepository>(() => HelpArticlesRepository());
+  sl.registerFactory<HelpCenterCubit>(() => HelpCenterCubit(sl(), sl()));
   // param1: true na lista do painel (todos os chamados)
   sl.registerFactoryParam<SupportListCubit, bool?, void>(
     (admin, _) => SupportListCubit(sl(), admin: admin ?? false),
