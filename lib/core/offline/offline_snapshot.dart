@@ -49,10 +49,28 @@ class OfflineSnapshot {
     return data == null ? null : Map<String, dynamic>.from(data as Map);
   }
 
+  static const _cacheOnlyZoneKey = #omnilarSnapshotCacheOnly;
+
+  /// Roda [body] lendo só a cópia guardada, sem tentar a rede (a faixa "Sem
+  /// internet" acende). Usado ao abrir o app quando a rede não responde a
+  /// tempo: com o token vencido e sem internet, cada leitura espera a
+  /// renovação do token falhar (uns 10 s) antes de cair na cópia.
+  Future<T> cacheOnly<T>(Future<T> Function() body) =>
+      runZoned(body, zoneValues: {_cacheOnlyZoneKey: true});
+
+  /// Se o código atual roda dentro de [cacheOnly].
+  bool get isCacheOnly => Zone.current[_cacheOnlyZoneKey] == true;
+
   Future<Object?> _readThrough(String key, Future<Object?> Function() fetch) async {
     final userId = currentUserId();
     if (userId == null) return fetch();
     final storageKey = '$_prefix${userId}_$key';
+    if (isCacheOnly) {
+      final cached = await _read(storageKey);
+      if (cached == null) throw StateError('Sem cópia local de "$key".');
+      _markStale(key, cached.savedAt);
+      return cached.data;
+    }
     try {
       final data = await fetch();
       _markFresh(key);

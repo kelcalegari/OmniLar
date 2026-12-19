@@ -60,16 +60,36 @@ class SupabaseAuthDataSource implements AuthDataSource {
     if (initialUser != null) {
       // Sessão salva: só avisa quem escuta depois que perfil e casa chegarem
       _isRestoringSession = true;
-      // Com limite de tempo: rede lenta não pode prender o app na tela de abertura
-      _loadProfileAndHouse(initialUser)
-          .timeout(const Duration(seconds: 8))
-          .catchError((_) {})
-          .whenComplete(() {
-        _isRestoringSession = false;
-        _authStateController.add(_currentUser);
-      });
+      unawaited(_restoreSavedSession(initialUser));
     }
   }
+
+  /// Abre o app com a sessão guardada no aparelho.
+  ///
+  /// Sem internet a sessão continua valendo: o Supabase só a apaga quando o
+  /// servidor recusa o token, nunca por falta de rede. Mas, com o token de
+  /// acesso vencido (app fechado há mais de uma hora), cada leitura espera a
+  /// renovação falhar antes de cair na cópia local, e antes o limite de tempo
+  /// estourava com o usuário ainda vazio: o app avisava "deslogado" e abria o
+  /// login. Agora, se a rede não responde a tempo, perfil e casa saem da cópia
+  /// local; a carga pela rede segue e atualiza tudo quando a internet voltar.
+  Future<void> _restoreSavedSession(User user) async {
+    try {
+      await _loadProfileAndHouse(user).timeout(_restoreTimeout);
+    } catch (_) {
+      // Tempo esgotado ou falha: completa com a cópia local abaixo
+    }
+    if ((_currentUser == null || _currentHouse == null) &&
+        _client.auth.currentUser?.id == user.id) {
+      try {
+        await OfflineSnapshot.instance.cacheOnly(() => _loadProfileAndHouse(user));
+      } catch (_) {}
+    }
+    _isRestoringSession = false;
+    _authStateController.add(_currentUser);
+  }
+
+  static const _restoreTimeout = Duration(seconds: 6);
 
   Future<void> _loadProfileAndHouse(User user) async {
     try {
@@ -88,6 +108,7 @@ class SupabaseAuthDataSource implements AuthDataSource {
       var termsVersion = profileRow?['terms_version'] as String?;
       // Cadastro feito com a caixa de aceite marcada: grava o aceite na primeira entrada
       if (profileRow != null &&
+          !OfflineSnapshot.instance.isCacheOnly &&
           termsVersion != kLegalVersion &&
           user.userMetadata?['terms_version'] == kLegalVersion) {
         try {
