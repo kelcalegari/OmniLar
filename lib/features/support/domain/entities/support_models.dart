@@ -326,12 +326,20 @@ class SupportAnalysis extends Equatable {
   final List<String> nextSteps;
   final String draftReply;
 
+  /// Modelo que fez a análise.
+  final String model;
+
+  /// Aviso para o admin, como a troca para um modelo mais rápido.
+  final String notice;
+
   const SupportAnalysis({
     required this.summary,
     required this.probableCause,
     this.evidence = const [],
     this.nextSteps = const [],
     this.draftReply = '',
+    this.model = '',
+    this.notice = '',
   });
 
   factory SupportAnalysis.fromJson(Map<String, dynamic> j) => SupportAnalysis(
@@ -340,8 +348,10 @@ class SupportAnalysis extends Equatable {
     evidence: [for (final e in (j['evidence'] as List? ?? const [])) e.toString()],
     nextSteps: [for (final e in (j['nextSteps'] as List? ?? const [])) e.toString()],
     draftReply: j['draftReply'] as String? ?? '',
+    model: j['model'] as String? ?? '',
+    notice: j['notice'] as String? ?? '',
   );
 
   @override
-  List<Object?> get props => [summary, probableCause, evidence, nextSteps, draftReply];
+  List<Object?> get props => [summary, probableCause, evidence, nextSteps, draftReply, model, notice];
 }
