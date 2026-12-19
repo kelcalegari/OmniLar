@@ -27,13 +27,39 @@ class SupabaseSupportDataSource implements SupportDataSource {
     return id;
   }
 
-  static String _message(Object e) {
+  /// Espera máxima do app pela IA do suporte. A função para antes (cerca de
+  /// 55 s no pior caso); isto só evita ficar esperando para sempre.
+  static const aiTimeout = Duration(seconds: 75);
+
+  static String _message(Object e) => describeSupportError(e);
+
+  /// Texto do erro para a tela, com a causa real em vez de "Falha 0".
+  static String describeSupportError(Object e) {
     if (e is PostgrestException) return e.message;
+    if (e is RequestAbortedException) {
+      return 'o servidor não respondeu em ${aiTimeout.inSeconds} s. Tente de novo.';
+    }
+    if (e is FunctionsFetchException) {
+      return 'a conexão com o servidor caiu antes da resposta (rede instável ou a IA demorou demais). Tente de novo.';
+    }
     if (e is FunctionException) {
       final details = e.details;
-      return (details is Map ? details['error'] as String? : null) ?? 'Falha ${e.status}';
+      final error = details is Map ? details['error'] as String? : null;
+      if (error != null && error.trim().isNotEmpty) return error;
+      return switch (e.status) {
+        546 => 'a função passou do tempo máximo do servidor (546). Tente de novo.',
+        504 => 'o servidor demorou demais para responder (504). Tente de novo.',
+        401 => 'sessão expirada. Entre de novo.',
+        _ => 'o servidor respondeu com erro ${e.status}${_shortDetails(details)}.',
+      };
     }
     return e.toString();
+  }
+
+  static String _shortDetails(Object? details) {
+    final text = details?.toString().replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
+    if (text.isEmpty) return '';
+    return ': ${text.length > 120 ? '${text.substring(0, 120)}…' : text}';
   }
 
   Future<T> _call<T>(Future<T> Function() run, String failure) async {
@@ -192,7 +218,11 @@ class SupabaseSupportDataSource implements SupportDataSource {
 
   // --------------------------------------------------------------------- IA
   Future<Map<String, dynamic>?> _invokeAi(Map<String, dynamic> body) async {
-    final response = await client.functions.invoke('support-ai', body: body);
+    final response = await client.functions.invoke(
+      'support-ai',
+      body: body,
+      abortSignal: Future<void>.delayed(aiTimeout),
+    );
     final data = response.data;
     if (data is Map && data['success'] == true) {
       final result = data['result'];
