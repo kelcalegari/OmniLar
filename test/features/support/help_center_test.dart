@@ -1,0 +1,156 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:omni_lar/core/di/service_locator.dart';
+import 'package:omni_lar/features/admin/presentation/cubit/account_access_cubit.dart';
+import 'package:omni_lar/features/support/data/datasources/mock_support_datasource.dart';
+import 'package:omni_lar/features/support/data/datasources/support_datasource.dart';
+import 'package:omni_lar/features/support/data/help_articles_repository.dart';
+import 'package:omni_lar/features/support/domain/entities/help_article.dart';
+import 'package:omni_lar/features/support/presentation/cubit/help_center_cubit.dart';
+import 'package:omni_lar/features/support/presentation/pages/help_center_page.dart';
+
+/// Responde como a IA de verdade: cita dois temas, um deles inventado.
+class _AnsweringDataSource extends MockSupportDataSource {
+  final bool confident;
+  _AnsweringDataSource({this.confident = true});
+
+  @override
+  Future<HelpAnswer> ask(String question) async => HelpAnswer(
+    answer: 'Estorne pelo histórico de pagamentos do empréstimo, na aba **Pessoal**.',
+    confident: confident,
+    topics: const ['Empréstimos entre moradores', 'Tema que não existe'],
+  );
+}
+
+void main() {
+  group('HelpArticle e HelpSearch', () {
+    const md = '# Fôlego\n\nIntro.\n\n## Por que fica negativo\n- Despesas passaram do Caixa.\n';
+
+    test('separa título, corpo e seções', () {
+      final a = HelpArticle.parse('05_folego', md);
+      expect(a.title, 'Fôlego');
+      expect(a.body.startsWith('Intro.'), isTrue);
+      expect(a.sections, ['Por que fica negativo']);
+    });
+
+    test('lê perguntas frequentes no formato da base', () {
+      final a = HelpArticle.parse(
+        '18_faq',
+        '# Perguntas frequentes\n\n**Como corrijo?**\nAbra e edite.\nOu estorne.\n\n**Sem resposta?**\n\n**Outra?**\nSim.',
+      );
+      expect(a.faqs.map((f) => f.question), ['Como corrijo?', 'Outra?']);
+      expect(a.faqs.first.answer, 'Abra e edite.\nOu estorne.');
+    });
+
+    test('busca ignora acentos e põe o título na frente', () {
+      final articles = [
+        HelpArticle.parse('01_geral', '# Visão geral\n\nO fôlego aparece na Casa.'),
+        HelpArticle.parse('05_folego', md),
+        HelpArticle.parse('08_caixinhas', '# Caixinhas\n\nGuardar dinheiro.'),
+      ];
+      final hits = HelpSearch.search(articles, 'folego negativo');
+      expect(hits.map((h) => h.article.id), ['05_folego', '01_geral']);
+      expect(hits.first.snippet, 'Por que fica negativo');
+      expect(HelpSearch.search(articles, 'como o que'), isEmpty);
+    });
+  });
+
+  group('base real (Documentacao/ajuda/usuario)', () {
+    test('todo .md da pasta vira um tema com título', () async {
+      final files = Directory('Documentacao/ajuda/usuario').listSync().where((f) => f.path.endsWith('.md')).toList();
+      final articles = await HelpArticlesRepository().loadAll();
+      expect(articles.length, files.length);
+      expect(articles.every((a) => a.title.isNotEmpty && a.title != a.id), isTrue);
+      expect(articles.first.id, '01_visao_geral');
+      expect(articles.expand((a) => a.faqs).length, greaterThan(5));
+    });
+
+    test('o pubspec declara a pasta da base como asset', () {
+      expect(File('pubspec.yaml').readAsStringSync(), contains('- ${HelpArticlesRepository.assetDir}'));
+    });
+  });
+
+  group('Central de ajuda', () {
+    setUpAll(() async {
+      await initializeDateFormatting('pt_BR');
+      if (!sl.isRegistered<AccountAccessCubit>()) await initServiceLocator();
+    });
+
+    void useDataSource(SupportDataSource ds) {
+      sl.unregister<SupportDataSource>();
+      sl.registerSingleton<SupportDataSource>(ds);
+    }
+
+    test('a resposta cita só temas que existem', () async {
+      useDataSource(_AnsweringDataSource());
+      final cubit = HelpCenterCubit(HelpArticlesRepository(), sl());
+      await cubit.load();
+      await cubit.ask('Registrei um pagamento errado');
+      expect(cubit.state.askStatus, HelpAskStatus.answered);
+      expect(cubit.state.citedArticles.map((a) => a.id), ['07_emprestimos']);
+    });
+
+    test('link do chamado leva a pergunta e não pede outra resposta da IA', () {
+      final uri = Uri.parse(helpTicketLink('Como faço?'));
+      expect(uri.path, '/suporte/novo');
+      expect(uri.queryParameters, {'tipo': 'duvida', 'texto': 'Como faço?', 'ia': '0'});
+    });
+
+    Future<void> pump(WidgetTester tester, {Size size = const Size(390, 844)}) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MaterialApp(home: HelpCenterPage()));
+      await tester.runAsync(() => sl<HelpArticlesRepository>().loadAll());
+      await tester.pumpAndSettle();
+    }
+
+    for (final size in const [Size(390, 844), Size(1366, 900)]) {
+      testWidgets('lista temas, perguntas frequentes e busca (${size.width.toInt()})', (tester) async {
+        useDataSource(MockSupportDataSource());
+        await pump(tester, size: size);
+        expect(find.text('Pergunte à IA'), findsOneWidget);
+        expect(find.text('Perguntas frequentes'), findsWidgets);
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Buscar nos temas (ex.: fôlego negativo, convite)'),
+          'super pix',
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('encontrado'), findsOneWidget);
+        expect(find.text('Fechamento do ciclo (Super Pix)'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('IA insegura oferece perguntar à equipe', (tester) async {
+      useDataSource(_AnsweringDataSource(confident: false));
+      await pump(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Ex.: Como corrijo um pagamento de empréstimo lançado errado?'),
+        'Estornei e sumiu',
+      );
+      await tester.tap(find.byTooltip('Perguntar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Resposta automática'), findsOneWidget);
+      expect(find.text('Com base em:'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Perguntar à equipe'), findsOneWidget);
+    });
+
+    testWidgets('abre um tema inteiro', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MaterialApp(home: HelpArticlePage(articleId: '15_conta_planos_privacidade')));
+      await tester.runAsync(() => sl<HelpArticlesRepository>().loadAll());
+      await tester.pumpAndSettle();
+      expect(find.text('Conta, planos e privacidade'), findsOneWidget);
+      expect(find.text('Planos Free e Premium'), findsOneWidget);
+      expect(find.byType(Table), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

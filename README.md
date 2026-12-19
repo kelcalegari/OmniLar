@@ -16,6 +16,7 @@ Aplicativo para quem mora junto organizar **o dinheiro e a rotina da casa num s�
 - **Captura:** QR Code de NFC-e, boleto e foto lida por IA, sempre com **revisão humana antes de gravar**.
 - **Rotina:** agenda com RSVP e recorrência, tarefas e lista de compras em tempo real.
 - **Conta e administração:** cadastro com código de confirmação, aprovação de contas, planos Free/Premium e painel admin.
+- **Central de ajuda:** os temas da ajuda dentro do app e na web (`/ajuda`, sem login), com busca, perguntas frequentes e perguntas respondidas na hora pela IA, que cita o tema usado. Se ela não tiver certeza, a dúvida vira um chamado já escrito. É a mesma base (`Documentacao/ajuda/usuario/`) que a IA do suporte usa.
 - **Ajuda e feedback:** chamado de suporte dentro do app, com conversa, prints de tela, registros técnicos recentes (limpos de dados pessoais) nos problemas e IA para sugerir, responder dúvidas e ajudar a analisar. A administração responde pelo painel.
 - **Notificações:** sino em tempo real, lembretes agendados (`pg_cron`) e push via FCM.
 - **Privacidade:** Termos de uso e Política de Privacidade com novo aceite a cada versão, aviso de armazenamento no navegador (a web só usa armazenamento necessário) e Sentry sem o conteúdo das telas.

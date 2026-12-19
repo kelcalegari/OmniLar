@@ -1,4 +1,5 @@
 import '../../../../core/logging/app_log.dart';
+import '../../domain/entities/help_article.dart';
 import '../../domain/entities/support_models.dart';
 
 /// Acesso aos chamados de suporte (migration 0129) e à IA do suporte
@@ -30,4 +31,8 @@ abstract class SupportDataSource {
   Future<SupportSuggestion?> suggest(String text);
   Future<void> requestAutoAnswer(String ticketId);
   Future<SupportAnalysis> analyze(String ticketId);
+
+  /// Pergunta da Central de ajuda: a IA responde com base nos temas, sem
+  /// abrir chamado e sem guardar a pergunta.
+  Future<HelpAnswer> ask(String question);
 }

@@ -8,7 +8,7 @@ O Omni Lar organiza o dinheiro e a rotina de quem mora junto: casais, famílias 
 - **Agenda**: eventos da casa e tarefas com data.
 - **Pessoal**: empréstimos entre moradores (o que eu devo e o que me devem).
 - **Relatórios**: prévia do fechamento, calendário de pagamentos, próximos ciclos, evolução e exportação.
-- **Ajustes**: grupos Casa, Divisão das despesas, Pagamentos e contas, Aplicativo e Conta e segurança, mais Ajuda e feedback. Há uma busca no topo dos Ajustes.
+- **Ajustes**: grupos Casa, Divisão das despesas, Pagamentos e contas, Aplicativo e Conta e segurança, mais Central de ajuda e Ajuda e feedback. Há uma busca no topo dos Ajustes.
 
 ## Botão + (ações rápidas)
 O botão + muda conforme a aba. Na Casa ele oferece despesa compartilhada, aporte, entrada de fora, empréstimo, escanear nota ou boleto (Digitalizar com IA), extrato, fechamento e o Assistente IA. Na Agenda, Compras e Pessoal ele traz as ações daquela área.

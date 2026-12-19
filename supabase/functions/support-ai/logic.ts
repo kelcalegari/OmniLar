@@ -22,7 +22,7 @@ export interface SupportMessageRow {
 }
 
 /** Limites diários por pessoa (a cota do Gemini é do app, não da casa). */
-export const DAILY_LIMITS = { suggest: 40, answer: 15, analyze: 200 } as const;
+export const DAILY_LIMITS = { suggest: 40, answer: 15, analyze: 200, ask: 30 } as const;
 
 /**
  * Limpeza antes de mandar texto à IA: além de CPF e cartão (mask.ts),
@@ -129,6 +129,56 @@ export function aiMessageBody(result: AnswerResult): string {
   return `${result.answer}\n\n${tail}`;
 }
 
+// ------------------------------------------------- Central de ajuda (ask)
+/**
+ * Títulos dos temas da base de usuário (as linhas "# " de cada arquivo de
+ * Documentacao/ajuda/usuario). O app liga a citação ao artigo por esse título.
+ */
+export const SUPPORT_TOPICS: string[] = SUPPORT_KNOWLEDGE.split('\n')
+  .filter((l) => l.startsWith('# '))
+  .map((l) => l.slice(2).trim());
+
+export interface AskResult {
+  answer: string;
+  confident: boolean;
+  topics: string[];
+}
+
+export const ASK_SYSTEM = `Você responde dúvidas na Central de ajuda do app Omni Lar.
+Responda em português do Brasil, em tom simples e cordial, em no máximo 10 linhas,
+usando SÓ as informações da base de conhecimento abaixo. A base é dividida em temas;
+cada tema começa com uma linha "# Título". Indique o caminho nas telas quando souber
+(ex.: Ajustes › Casa). Pode usar listas com "- " e **negrito**. Não invente telas,
+botões, funções ou limites.
+Em "topics" liste os títulos EXATOS (sem o "# ") dos temas que você usou, do mais para
+o menos importante, no máximo 3.
+Se a base não responder com segurança, ou se a resposta depender dos dados da casa da
+pessoa (valores, lançamentos, um ciclo específico) ou de um erro no app, diga isso em
+uma frase, sugira perguntar à equipe e marque confident=false.
+Nunca peça senha, código ou dados bancários.
+Responda só JSON: {"answer": "texto", "confident": true|false, "topics": ["Título"]}
+
+${SUPPORT_KNOWLEDGE}`;
+
+/** Pergunta da pessoa, limpa e com tamanho limitado. */
+export function buildAskPrompt(question: string): string {
+  return `Pergunta: ${maskSupportText(question).slice(0, 1000)}`;
+}
+
+export function normalizeAsk(raw: unknown, knownTopics: string[] = SUPPORT_TOPICS): AskResult | null {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const answer = String(r.answer ?? '').trim();
+  if (!answer) return null;
+  const norm = (t: string) => t.replace(/^#+\s*/, '').trim().toLowerCase();
+  const byNorm = new Map(knownTopics.map((t) => [norm(t), t]));
+  const topics: string[] = [];
+  for (const t of Array.isArray(r.topics) ? r.topics : []) {
+    const known = byNorm.get(norm(String(t)));
+    if (known && !topics.includes(known)) topics.push(known);
+  }
+  return { answer: answer.slice(0, 3000), confident: r.confident === true, topics: topics.slice(0, 3) };
+}
+
 // ------------------------------------------------------------ Análise (admin)
 export interface AnalyzeResult {
   summary: string;
@@ -202,6 +252,7 @@ export function normalizeAnalyze(raw: unknown): AnalyzeResult {
 export const AI_TIMEOUTS_MS: Record<keyof typeof DAILY_LIMITS, number> = {
   suggest: 15_000,
   answer: 25_000,
+  ask: 25_000,
   analyze: 35_000,
 };
 export const ANALYZE_FALLBACK_TIMEOUT_MS = 20_000;

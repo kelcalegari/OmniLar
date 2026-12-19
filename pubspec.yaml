@@ -90,6 +90,8 @@ flutter:
 
   assets:
     - assets/images/logos/
+    # Central de ajuda: os mesmos temas que viram a base da IA do suporte
+    - Documentacao/ajuda/usuario/
 
 flutter_launcher_icons:
   android: true

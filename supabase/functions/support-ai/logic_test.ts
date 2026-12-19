@@ -4,12 +4,16 @@ import {
   ANALYZE_SYSTEM,
   describeAiError,
   ANSWER_SYSTEM,
+  ASK_SYSTEM,
+  buildAskPrompt,
   formatConversation,
   formatLogs,
   maskSupportText,
   normalizeAnalyze,
   normalizeAnswer,
+  normalizeAsk,
   normalizeSuggest,
+  SUPPORT_TOPICS,
 } from './logic.ts';
 
 Deno.test('maskSupportText tira e-mail, JWT, token e telefone', () => {
@@ -63,6 +67,41 @@ Deno.test('as instruções levam a base de ajuda gerada', () => {
   assert(!ANSWER_SYSTEM.includes('# Registros técnicos e erros comuns'));
   assert(ANALYZE_SYSTEM.includes('# Fechamento do ciclo (Super Pix)'));
   assert(ANALYZE_SYSTEM.includes('# Registros técnicos e erros comuns'));
+});
+
+Deno.test('SUPPORT_TOPICS lista os títulos dos temas da base de usuário', () => {
+  assert(SUPPORT_TOPICS.length >= 10);
+  assert(SUPPORT_TOPICS.includes('Perguntas frequentes'));
+  assert(SUPPORT_TOPICS.every((t) => t.length > 0 && !t.startsWith('#')));
+});
+
+Deno.test('normalizeAsk só aceita temas que existem e corta em 3', () => {
+  const known = ['Fôlego', 'Empréstimos entre moradores', 'Perguntas frequentes', 'Caixinhas'];
+  const out = normalizeAsk(
+    {
+      answer: ' Estorne pelo histórico. ',
+      confident: true,
+      topics: ['# Empréstimos entre moradores', 'fôlego', 'Tema inventado', 'Fôlego', 'Caixinhas', 'Perguntas frequentes'],
+    },
+    known,
+  );
+  assertEquals(out, {
+    answer: 'Estorne pelo histórico.',
+    confident: true,
+    topics: ['Empréstimos entre moradores', 'Fôlego', 'Caixinhas'],
+  });
+});
+
+Deno.test('normalizeAsk sem resposta devolve null e sem confident é inseguro', () => {
+  assertEquals(normalizeAsk({ answer: '  ' }), null);
+  assertEquals(normalizeAsk({ answer: 'x', topics: 'nada' })?.confident, false);
+  assertEquals(normalizeAsk({ answer: 'x', topics: 'nada' })?.topics, []);
+});
+
+Deno.test('pergunta da Central sai limpa e o prompt traz a base', () => {
+  assert(!buildAskPrompt('meu e-mail é ana@exemplo.com').includes('ana@exemplo.com'));
+  assert(ASK_SYSTEM.includes('Fechamento do Ciclo'));
+  assert(ASK_SYSTEM.includes('"topics"'));
 });
 
 Deno.test('describeAiError mostra a causa real só na análise do admin', () => {

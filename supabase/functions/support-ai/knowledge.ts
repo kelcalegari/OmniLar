@@ -13,7 +13,7 @@ O Omni Lar organiza o dinheiro e a rotina de quem mora junto: casais, famílias 
 - **Agenda**: eventos da casa e tarefas com data.
 - **Pessoal**: empréstimos entre moradores (o que eu devo e o que me devem).
 - **Relatórios**: prévia do fechamento, calendário de pagamentos, próximos ciclos, evolução e exportação.
-- **Ajustes**: grupos Casa, Divisão das despesas, Pagamentos e contas, Aplicativo e Conta e segurança, mais Ajuda e feedback. Há uma busca no topo dos Ajustes.
+- **Ajustes**: grupos Casa, Divisão das despesas, Pagamentos e contas, Aplicativo e Conta e segurança, mais Central de ajuda e Ajuda e feedback. Há uma busca no topo dos Ajustes.
 
 ## Botão + (ações rápidas)
 O botão + muda conforme a aba. Na Casa ele oferece despesa compartilhada, aporte, entrada de fora, empréstimo, escanear nota ou boleto (Digitalizar com IA), extrato, fechamento e o Assistente IA. Na Agenda, Compras e Pessoal ele traz as ações daquela área.
@@ -376,6 +376,14 @@ Ajustes › Aplicativo › Aparência & Tema: sistema, claro ou escuro.
 
 # Ajuda e feedback (suporte)
 
+## Central de ajuda
+- Ajustes › **Central de ajuda** (também no topo de Ajuda e feedback e na busca dos Ajustes). Na web, o endereço omnilar.web.app/ajuda abre sem login.
+- Mostra todos os temas desta ajuda, as perguntas frequentes e uma busca que ignora acentos. Toque num tema para ler inteiro.
+- **Pergunte à IA**: escreva a dúvida e a IA responde na hora usando só esses temas. Embaixo da resposta aparece "Com base em:" com os temas usados; toque para abrir. Perguntar pede login e a permissão de IA.
+- Se a IA não tiver certeza, ou se a resposta depender dos dados da sua casa, aparece **Perguntar à equipe**: abre um chamado de dúvida com a sua pergunta já escrita. Esse chamado vai direto para a equipe, sem outra resposta automática.
+- A pergunta não abre chamado sozinha e não fica guardada. Limite: 30 perguntas por dia por pessoa. Na demonstração a pergunta não vai para a IA.
+
+## Chamados
 - Ajustes › **Ajuda e feedback**. Atalhos para relatar problema, sugerir melhoria, pedir funcionalidade e tirar dúvida.
 - Novo chamado: mensagem com várias linhas, título opcional e até 3 prints de tela. Em problema, a chave "Enviar registros técnicos" manda os registros dos últimos 30 minutos do aparelho, limpos de dados pessoais (sem e-mail, CPF, cartão, valores ou senhas). Dá para ver a prévia antes.
 - Na conversa dá para anexar print, mandar os registros depois (menu) e fechar ou reabrir o chamado. Mensagem nova reabre um chamado fechado.
@@ -437,7 +445,7 @@ export const SUPPORT_TECH_KNOWLEDGE = `
 # Arquitetura (para analisar chamados)
 
 - **App**: Flutter (Android em APK e web em omnilar.web.app, instalável no iPhone como PWA). Estado com Bloc/Cubit, rotas com go_router, injeção com get_it. Código por feature em \`lib/features/*\` (admin, assistant, auth, calendar, capture, finance, home, notifications, p2p, projects, reconciliation, reports, routine, settings, settlement, shopping, support).
-- **Backend**: um projeto Supabase só (Postgres com RLS, Auth, Realtime, Storage e Edge Functions). Edge Functions: \`assistant\`, \`capture-read\` (foto/PDF por IA), \`nfce-read\` (consulta Sefaz), \`import-read\` (PDF/foto de fatura e sugestão de categoria), \`delete-account\`, \`notify\` (push FCM), \`support-ai\` e \`support-purge\`.
+- **Backend**: um projeto Supabase só (Postgres com RLS, Auth, Realtime, Storage e Edge Functions). Edge Functions: \`assistant\`, \`capture-read\` (foto/PDF por IA), \`nfce-read\` (consulta Sefaz), \`import-read\` (PDF/foto de fatura e sugestão de categoria), \`delete-account\`, \`notify\` (push FCM), \`support-ai\` (sugestão, resposta automática, pergunta da Central de ajuda e análise no admin) e \`support-purge\`. A Central de ajuda (\`/ajuda\`) lê os \`.md\` de \`Documentacao/ajuda/usuario/\` como assets do app; não depende de rede para mostrar os temas.
 - **Lido no app, sem servidor**: boleto (linha digitável e código de barras), OFX e CSV.
 - **IA**: Gemini, com a chave do app (cota por casa e por dia conforme o plano) ou a chave própria do usuário (BYOK, sem cota). Erros típicos: 429 (cota do dia), 503 (Gemini ocupado), modelo desativado pelo Google (404). Com a chave do app, o modelo é o escolhido no painel /admin › Configurações › Modelo da IA (padrão e, se quiser, um por uso), com a lista lida do Google. Se o modelo der 404, as funções trocam sozinhas por um parecido da lista atual e o painel mostra o aviso "O modelo X saiu do ar".
 - **Fechamento**: o cálculo roda no app (\`global_clearing_engine.dart\`) e o banco confere e grava tudo numa transação (\`confirm_cycle_settlement\`). Se os dados mudaram desde o cálculo (\`settlement_data_version\`), o banco recusa e pede revisão. Ciclo fechado recusa despesa paga, aporte e alteração de valor, data, situação, pagador ou forma de pagamento.

@@ -51,6 +51,7 @@ class _SupportHomeView extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 96),
               children: [
+                const _HelpCenterCard(),
                 const _StartCards(),
                 if (state.tickets.isNotEmpty)
                   const Padding(
@@ -121,6 +122,30 @@ class _StartCards extends StatelessWidget {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Atalho para a Central de ajuda: muitas dúvidas se resolvem ali, na hora.
+class _HelpCenterCard extends StatelessWidget {
+  const _HelpCenterCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: scheme.primaryContainer.withValues(alpha: 0.35),
+        child: ListTile(
+          leading: Icon(Icons.menu_book_rounded, color: scheme.primary),
+          title: const Text('Central de ajuda', style: TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: const Text('Busque nos temas ou pergunte à IA e tenha a resposta na hora.'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => context.push('/ajuda'),
+        ),
       ),
     );
   }

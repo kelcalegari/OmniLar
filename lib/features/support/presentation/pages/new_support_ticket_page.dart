@@ -16,19 +16,29 @@ import '../widgets/support_widgets.dart';
 class NewSupportTicketPage extends StatelessWidget {
   final SupportKind? initialKind;
 
-  const NewSupportTicketPage({super.key, this.initialKind});
+  /// Mensagem já escrita (a pergunta feita na Central de ajuda).
+  final String? initialText;
+
+  /// Pede a resposta automática da IA em dúvidas. Desligado quando a pessoa
+  /// vem da Central, onde a IA já respondeu.
+  final bool autoAnswer;
+
+  const NewSupportTicketPage({super.key, this.initialKind, this.initialText, this.autoAnswer = true});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => sl<NewSupportTicketCubit>(param1: initialKind),
-      child: const _NewTicketView(),
+      child: _NewTicketView(initialText: initialText, autoAnswer: autoAnswer),
     );
   }
 }
 
 class _NewTicketView extends StatefulWidget {
-  const _NewTicketView();
+  final String? initialText;
+  final bool autoAnswer;
+
+  const _NewTicketView({this.initialText, this.autoAnswer = true});
 
   @override
   State<_NewTicketView> createState() => _NewTicketViewState();
@@ -36,13 +46,14 @@ class _NewTicketView extends StatefulWidget {
 
 class _NewTicketViewState extends State<_NewTicketView> {
   final _title = TextEditingController();
-  final _body = TextEditingController();
+  late final _body = TextEditingController(text: widget.initialText ?? '');
   Timer? _debounce;
 
   @override
   void initState() {
     super.initState();
     _body.addListener(_onBodyChanged);
+    if (_body.text.trim().isNotEmpty) _onBodyChanged();
   }
 
   void _onBodyChanged() {
@@ -72,7 +83,7 @@ class _NewTicketViewState extends State<_NewTicketView> {
           a.createdTicketId != b.createdTicketId || (b.errorMessage != null && a.errorMessage != b.errorMessage),
       listener: (context, state) {
         if (state.createdTicketId != null) {
-          final query = state.kind == SupportKind.duvida ? '?novo=1' : '';
+          final query = state.kind == SupportKind.duvida && widget.autoAnswer ? '?novo=1' : '';
           context.pushReplacement('/suporte/${state.createdTicketId}$query');
           return;
         }
@@ -142,7 +153,7 @@ class _NewTicketViewState extends State<_NewTicketView> {
               if (suggestion != null) _SuggestionCard(suggestion: suggestion, kindChosen: state.kindChosenByUser),
               _ImagesSection(images: state.images),
               if (state.kind == SupportKind.bug) _LogsConsent(state: state),
-              if (state.kind == SupportKind.duvida)
+              if (state.kind == SupportKind.duvida && widget.autoAnswer)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Row(
