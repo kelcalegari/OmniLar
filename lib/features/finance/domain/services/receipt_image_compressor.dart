@@ -16,7 +16,7 @@ class CompressedReceiptImage {
 /// JPEG [quality] fica em torno de 200 a 400 KB e continua legível (valor,
 /// data e CNPJ). Isso corta armazenamento e tráfego do Supabase por 3 a 4.
 ///
-/// PDF, GIF e imagens que já são pequenas passam como vieram. Se a imagem não
+/// PDF, WebP, GIF e imagens que já são pequenas passam como vieram. Se a imagem não
 /// puder ser lida ou a versão nova não ficar menor, vale a original.
 class ReceiptImageCompressor {
   ReceiptImageCompressor._();
@@ -27,9 +27,11 @@ class ReceiptImageCompressor {
   /// Abaixo disso não vale gastar processamento.
   static const int minBytesToCompress = 300 * 1024;
 
+  /// Só JPEG e PNG: usar os decodificadores desses dois (e não o
+  /// `decodeImage`, que embute todos os formatos do pacote) mantém o APK
+  /// abaixo do limite de 50 MB do armazenamento do Supabase.
   static bool shouldTry(Uint8List bytes, String contentType) =>
-      bytes.length >= minBytesToCompress &&
-      (contentType == 'image/jpeg' || contentType == 'image/png' || contentType == 'image/webp');
+      bytes.length >= minBytesToCompress && (contentType == 'image/jpeg' || contentType == 'image/png');
 
   /// Versão reduzida, ou null quando a original deve subir como está.
   static Future<CompressedReceiptImage?> compress(Uint8List bytes, String contentType) async {
@@ -49,7 +51,8 @@ class ReceiptImageCompressor {
   static Uint8List? encodeSync(Uint8List bytes) => _encode(bytes);
 
   static Uint8List? _encode(Uint8List bytes) {
-    final decoded = img.decodeImage(bytes);
+    final jpeg = img.JpegDecoder();
+    final decoded = jpeg.isValidFile(bytes) ? jpeg.decode(bytes) : img.PngDecoder().decode(bytes);
     if (decoded == null) return null;
     var image = img.bakeOrientation(decoded);
     final longest = image.width > image.height ? image.width : image.height;

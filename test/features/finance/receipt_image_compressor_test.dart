@@ -37,6 +37,7 @@ void main() {
   test('PDF, imagem pequena e arquivo ilegível passam como vieram', () async {
     final big = _photo(width: 2000, height: 2000);
     expect(await ReceiptImageCompressor.compress(big, 'application/pdf'), isNull);
+    expect(await ReceiptImageCompressor.compress(big, 'image/webp'), isNull);
     expect(await ReceiptImageCompressor.compress(Uint8List(1000), 'image/jpeg'), isNull);
     expect(await ReceiptImageCompressor.compress(Uint8List(400 * 1024), 'image/jpeg'), isNull);
   });
