@@ -2,6 +2,7 @@ import { assertEquals, assert } from 'https://deno.land/std@0.168.0/testing/asse
 import {
   aiMessageBody,
   ANALYZE_SYSTEM,
+  describeAiError,
   ANSWER_SYSTEM,
   ASK_SYSTEM,
   buildAskPrompt,
@@ -101,4 +102,26 @@ Deno.test('pergunta da Central sai limpa e o prompt traz a base', () => {
   assert(!buildAskPrompt('meu e-mail é ana@exemplo.com').includes('ana@exemplo.com'));
   assert(ASK_SYSTEM.includes('Fechamento do Ciclo'));
   assert(ASK_SYSTEM.includes('"topics"'));
+});
+
+Deno.test('describeAiError mostra a causa real só na análise do admin', () => {
+  const timeout = Object.assign(new Error('O modelo gemini-4-hydrogen não respondeu em 35 s.'), { name: 'GeminiTimeoutError' });
+  const admin = describeAiError(timeout, { model: 'gemini-4-hydrogen', technical: true });
+  assertEquals(admin.code, 'timeout');
+  assertEquals(admin.status, 504);
+  assert(admin.message.includes('gemini-4-hydrogen'));
+  assert(admin.message.includes('Modelo da IA'));
+  const user = describeAiError(timeout, { model: 'gemini-4-hydrogen', technical: false });
+  assert(!user.message.includes('gemini'));
+
+  const quota = Object.assign(new Error('limite'), { name: 'GeminiQuotaExhaustedError', scope: 'day', status: 429 });
+  assert(describeAiError(quota, { model: 'm', technical: true }).message.includes('cota diária'));
+
+  const api = new Error('Erro na API do Gemini (400): {"error":"bad"}');
+  const d = describeAiError(api, { model: 'm', technical: true });
+  assertEquals(d.code, 'model');
+  assert(d.message.includes('400'));
+
+  assertEquals(describeAiError(new Error('Nenhuma resposta gerada pelo modelo.'), { model: 'm', technical: true }).code, 'empty');
+  assertEquals(describeAiError(new Error('x'), { model: 'm', technical: false }).code, 'unexpected');
 });

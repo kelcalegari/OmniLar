@@ -398,6 +398,11 @@ class _AnalysisCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (analysis.notice.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(analysis.notice, style: const TextStyle(fontSize: 12, color: AppColors.folegoWarning)),
+              ),
             if (analysis.summary.isNotEmpty) _section('Resumo', SelectableText(analysis.summary)),
             if (analysis.probableCause.isNotEmpty) _section('Causa provável', SelectableText(analysis.probableCause)),
             if (analysis.evidence.isNotEmpty) _section('Evidências nos registros', _list(analysis.evidence)),
@@ -422,6 +427,11 @@ class _AnalysisCard extends StatelessWidget {
                 ],
               ),
             ],
+            if (analysis.model.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('Modelo: ${analysis.model}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+              ),
           ],
         ),
       ),

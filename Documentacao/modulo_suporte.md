@@ -18,7 +18,7 @@ Pedido de 19/12/2026. Os mesmos temas que alimentam a IA, abertos para o usuári
 - Lista de temas, **perguntas frequentes** (linhas `**Pergunta?**` seguidas da resposta, hoje do tema 18) e **busca local** sem acento (título pesa mais que seções, que pesam mais que o texto).
 - **Pergunte à IA** (`support-ai`, ação `ask`): responde só com a base de usuário e devolve `topics`, os títulos `# ` dos temas usados. O servidor descarta título que não existe (`normalizeAsk`) e o app liga cada título ao artigo. Sem citação, o app mostra os temas da busca local pela própria pergunta. Pede login e consentimento de IA.
 - **IA insegura** (`confident=false`) ou erro: botão **Perguntar à equipe** abre `/suporte/novo?tipo=duvida&texto=...&ia=0`, com a pergunta escrita. `ia=0` evita uma segunda resposta automática no chamado. Com resposta segura, fica um "Não resolveu? Perguntar à equipe" discreto.
-- A pergunta não abre chamado e não é gravada; só o uso entra em `support_ai_usage` (ação `ask`, migration 0132, 30 por dia por pessoa). Na demonstração, `MockSupportDataSource.ask` não chama a IA.
+- A pergunta não abre chamado e não é gravada; só o uso entra em `support_ai_usage` (ação `ask`, migration 0133, 30 por dia por pessoa). Na demonstração, `MockSupportDataSource.ask` não chama a IA.
 
 ## O que a administração vê
 
@@ -48,6 +48,8 @@ Pedido de 19/12/2026. Os mesmos temas que alimentam a IA, abertos para o usuári
 - `ask`: pergunta da Central de ajuda, sem chamado. Resposta, `confident` e `topics` (títulos dos temas usados, conferidos contra `SUPPORT_TOPICS`).
 - `analyze`: só administração. Recebe a base de usuário e também a técnica ([`ajuda/tecnico/`](ajuda/README.md)): arquitetura, regras financeiras por dentro e como ler os registros.
 - Usa só a chave do app (`GEMINI_API_KEY`), nunca a chave pessoal do usuário. O modelo é o do painel /admin › Configurações › Modelo da IA (tabela `ai_settings`, migration 0131); `AI_MODEL_SUPPORT` ficou só como reserva quando o admin não escolheu nada. Texto mascarado antes de sair (`maskSupportText`), prints não vão para a IA. Limite diário por pessoa em `support_ai_usage` (40 sugestões, 15 respostas, 30 perguntas da Central, 200 análises).
+- Tempo: cada chamada ao Gemini tem prazo (sugestão 15 s, resposta 25 s, análise 35 s) e pede `thinkingLevel: low` aos modelos Gemini 3 em diante (sem ele, modelos grandes levavam mais de um minuto e o app perdia a conexão, o "Falha 0"). Se a análise estoura o prazo, é refeita uma vez com o modelo rápido padrão (`DEFAULT_GEMINI_MODEL`, 20 s) e a análise mostra o aviso e o modelo usado. O app espera no máximo 75 s.
+- Erros: na análise (só admin) a mensagem mostra a causa real (tempo, cota, Gemini ocupado, erro da API com status, resposta inválida), com o modelo. Para quem abriu o chamado a mensagem continua simples. Cada uso grava em `support_ai_usage` o modelo, `duration_ms` e, se falhou, `error` com o código (`timeout`, `quota`, `busy`, `model`, `empty`, `unexpected`), migration 0132.
 - Testes: `deno test supabase/functions/support-ai/logic_test.ts`.
 
 ## Pendências
