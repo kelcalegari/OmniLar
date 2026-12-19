@@ -8,6 +8,8 @@
 - Uma entrada lançada por engano pode ser desfeita no menu da própria entrada.
 
 ## Lançar despesa
+Uma despesa da casa registra o que foi gasto, quem pagou e como o valor se divide entre os moradores. Ela entra no ciclo e é acertada no fechamento.
+
 - Botão + › Despesa compartilhada (Lançar Gasto da Casa): nome, valor, categoria, divisão e forma de pagamento.
 - **Categoria com dono**: a despesa vai 100% para o dono da categoria e sobrepõe o rateio.
 - **Desmembrar sub-itens (boleto composto)**: uma conta com várias partes, cada uma com responsável ou categoria (ex.: condomínio com água, gás e fundo de obras).
@@ -25,6 +27,8 @@
 - **Saldo próprio** (como o vale-alimentação): a despesa conta na casa, mas não entra no rateio nem no Caixa.
 
 ## Contas recorrentes e a pagar
+Contas que se repetem todo mês, como aluguel, internet e luz, são lançadas uma vez e o app gera as próximas sozinho.
+
 - Ative **Repetir todo mês (Recorrente)** ao lançar, ou use Ajustes › Pagamentos e contas › Assinaturas & Contas Fixas.
 - Assinatura fixa (aluguel, internet) tem valor fixo. Conta de consumo (luz, água, gás) nasce com valor estimado e você confirma o valor real quando chega.
 - As contas recorrentes são geradas sozinhas alguns meses à frente.

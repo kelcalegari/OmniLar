@@ -3,6 +3,8 @@
 Ficam na aba **Pessoal**, com o saldo pessoal líquido (o que eu devo e o que me devem). Para criar: botão + › Empréstimo.
 
 ## Criar
+Um empréstimo registra dinheiro que um morador deve a outro, com ou sem parcelas, e diz se ele é cobrado no fechamento do ciclo ou pago à parte.
+
 - Escolha quem emprestou (credor) e quem tomou (devedor); não podem ser a mesma pessoa. "Inverter Credor e Devedor" troca os dois.
 - **Com parcelas**: valor total, número de parcelas e vencimento da 1ª parcela.
 - **Cobrar no Fechamento do Ciclo**: cada parcela entra no fechamento do ciclo em que vence. Dá para antecipar quando quiser.

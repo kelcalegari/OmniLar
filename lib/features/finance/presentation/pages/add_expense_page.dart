@@ -32,6 +32,8 @@ import '../../../reconciliation/domain/entities/installment_plan.dart';
 import '../../../reconciliation/domain/services/installment_purchase.dart';
 import '../../../reconciliation/presentation/widgets/delete_installment_purchase_dialog.dart';
 import '../../../p2p/domain/entities/p2p_loan.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class _DraftExpenseItem {
   final TextEditingController titleController;
@@ -1855,6 +1857,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
               onPressed: () => Navigator.pop(context),
             ),
             actions: [
+              const HelpTip.appBar(HelpTopics.addExpense),
               if (widget.expenseToEdit != null)
                 IconButton(
                   tooltip: 'Excluir despesa',

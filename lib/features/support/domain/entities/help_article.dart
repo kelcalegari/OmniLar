@@ -34,6 +34,40 @@ class HelpArticle extends Equatable {
       if (l.startsWith('## ')) l.substring(3).trim(),
   ];
 
+  /// Resumo curto de uma seção (`## [section]`) ou, sem [section], do começo
+  /// do tema: o parágrafo de abertura, ou o primeiro item da lista quando a
+  /// seção começa direto por ela. É o texto da ajuda contextual (ícone `?`
+  /// nas telas), tirado do próprio tema para não haver texto duplicado.
+  /// Null quando a seção não existe ou não tem texto de abertura.
+  String? excerpt([String? section]) {
+    final lines = body.split('\n');
+    var start = 0;
+    if (section != null) {
+      final index = lines.indexWhere((l) => l.startsWith('## ') && l.substring(3).trim() == section);
+      if (index < 0) return null;
+      start = index + 1;
+    }
+    final listItem = RegExp(r'^([-*]|\d+\.)\s+');
+    final paragraph = <String>[];
+    for (var i = start; i < lines.length; i++) {
+      final line = lines[i];
+      final trimmed = line.trim();
+      if (line.startsWith('#')) break;
+      if (trimmed.isEmpty) {
+        if (paragraph.isNotEmpty) break;
+        continue;
+      }
+      final item = listItem.firstMatch(line);
+      if (item != null) {
+        if (paragraph.isNotEmpty) break;
+        return line.substring(item.end).trim();
+      }
+      if (trimmed.startsWith('|') || trimmed.startsWith('```')) break;
+      paragraph.add(trimmed);
+    }
+    return paragraph.isEmpty ? null : paragraph.join(' ');
+  }
+
   /// Perguntas e respostas no formato da base (`**Pergunta?**` numa linha e a
   /// resposta nas linhas seguintes). Vazio se o tema não tiver esse formato.
   List<HelpFaq> get faqs {

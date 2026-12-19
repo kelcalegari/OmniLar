@@ -6,6 +6,8 @@ import '../../../../core/domain/value_objects/money.dart';
 import '../../../../core/domain/value_objects/financial_cycle.dart';
 import '../../domain/entities/financial_cycle_summary.dart';
 import '../../domain/entities/folego_params.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class FolegoGaugeCard extends StatelessWidget {
   final FinancialCycleSummary summary;
@@ -146,25 +148,31 @@ class FolegoGaugeCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Fôlego do Caixa',
-                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                          if (onReconcile != null) ...[
-                            const SizedBox(width: 6),
-                            IconButton(
-                              icon: const Icon(Icons.tune_rounded, size: 18),
-                              tooltip: 'Conciliar saldo com o banco',
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: onReconcile,
+                      Flexible(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Fôlego do Caixa',
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                              ),
                             ),
+                            const HelpTip(HelpTopics.folego),
+                            if (onReconcile != null) ...[
+                              const SizedBox(width: 6),
+                              IconButton(
+                                icon: const Icon(Icons.tune_rounded, size: 18),
+                                tooltip: 'Conciliar saldo com o banco',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: onReconcile,
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                       if (showBadge)
                       Container(

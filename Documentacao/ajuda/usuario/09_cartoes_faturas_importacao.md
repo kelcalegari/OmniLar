@@ -1,6 +1,8 @@
 # Cartões, faturas e importação
 
 ## Cartões e formas de pagamento
+As formas de pagamento dizem de onde saiu o dinheiro de cada despesa: cartão, vale, Pix, conta ou dinheiro. É por elas que o app sabe se a despesa sai do Caixa da Casa ou do bolso de um morador, e em que fatura entra.
+
 - Ajustes › Pagamentos e contas › Cartões e Formas de Pagamento › Cadastrar Cartão ou VR. Tipos: cartão de crédito, vale-refeição (VR), vale-alimentação (VA), Pix / débito em conta, conta corrente / Caixa da Casa, dinheiro e outro.
 - Cada forma tem dono: a Casa (compartilhado) ou um morador. O cartão precisa do dia de fechamento e do dia de vencimento da fatura para o app saber em que ciclo cada compra conta.
 - **Quem costuma pagar a fatura** é só uma sugestão: ao registrar o pagamento você escolhe.
@@ -12,6 +14,8 @@
 - **Compra parcelada**: uma parcela em cada fatura. Compra parcelada nova da Casa já deixa as próximas parcelas como contas pendentes, e a importação da fatura só confirma.
 
 ## Importar fatura ou extrato
+A importação lê a fatura do cartão ou o extrato da conta, compara com o que já foi lançado e deixa você decidir o destino de cada linha antes de gravar.
+
 - Onde: card **Importar fatura ou extrato** na aba A Casa, ou no menu de cada cartão e conta em Ajustes › Pagamentos e contas. No computador, dá para arrastar o arquivo para a tela.
 - Escolha primeiro o cartão ou a conta de origem. Sem cartão ou conta cadastrados, cadastre em Ajustes › Pagamentos e contas.
 - Formatos: **OFX e CSV** são lidos direto. **PDF e foto** são lidos por IA (precisam da permissão de IA e contam na cota diária); confira as linhas antes de confirmar. CSV com colunas desconhecidas: o app pergunta o que é cada coluna.

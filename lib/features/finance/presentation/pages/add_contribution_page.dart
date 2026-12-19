@@ -10,6 +10,8 @@ import '../cubit/finance_state.dart';
 import '../../../../core/widgets/save_feedback.dart';
 
 import 'package:intl/intl.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class AddContributionPage extends StatefulWidget {
   final String? initialMemberId;
@@ -167,6 +169,7 @@ class _AddContributionPageState extends State<AddContributionPage> {
               onPressed: () => Navigator.pop(context),
             ),
             actions: [
+              const HelpTip.appBar(HelpTopics.contribution),
               if (isEditing)
                 IconButton(
                   tooltip: 'Excluir Aporte',

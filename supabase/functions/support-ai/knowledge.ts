@@ -71,6 +71,8 @@ Ajustes › Aplicativo › Auditoria e Histórico da Casa mostra quem criou, edi
 - Uma entrada lançada por engano pode ser desfeita no menu da própria entrada.
 
 ## Lançar despesa
+Uma despesa da casa registra o que foi gasto, quem pagou e como o valor se divide entre os moradores. Ela entra no ciclo e é acertada no fechamento.
+
 - Botão + › Despesa compartilhada (Lançar Gasto da Casa): nome, valor, categoria, divisão e forma de pagamento.
 - **Categoria com dono**: a despesa vai 100% para o dono da categoria e sobrepõe o rateio.
 - **Desmembrar sub-itens (boleto composto)**: uma conta com várias partes, cada uma com responsável ou categoria (ex.: condomínio com água, gás e fundo de obras).
@@ -88,6 +90,8 @@ Ajustes › Aplicativo › Auditoria e Histórico da Casa mostra quem criou, edi
 - **Saldo próprio** (como o vale-alimentação): a despesa conta na casa, mas não entra no rateio nem no Caixa.
 
 ## Contas recorrentes e a pagar
+Contas que se repetem todo mês, como aluguel, internet e luz, são lançadas uma vez e o app gera as próximas sozinho.
+
 - Ative **Repetir todo mês (Recorrente)** ao lançar, ou use Ajustes › Pagamentos e contas › Assinaturas & Contas Fixas.
 - Assinatura fixa (aluguel, internet) tem valor fixo. Conta de consumo (luz, água, gás) nasce com valor estimado e você confirma o valor real quando chega.
 - As contas recorrentes são geradas sozinhas alguns meses à frente.
@@ -101,6 +105,8 @@ Na aba A Casa há busca nos lançamentos e nas entradas e o Extrato & Transaçõ
 Fica em Ajustes › Divisão das despesas › Modelos de Rateio. Só o dono ou um administrador muda (a casa pode liberar para outros em Permissões).
 
 ## Os três modelos
+O modelo de rateio diz quanto de cada despesa da casa fica com cada morador. A casa usa um modelo por vez, e uma despesa pode ter outra divisão na hora de lançar.
+
 - **Porcentagem personalizada**: cada morador tem um percentual (ex.: 60% / 40%). Há atalhos para dividir igualmente, 50/50, 60/40 e 70/30. Cada despesa é dividida por esses percentuais.
   - **Divisão proporcional à renda**: em Renda e divisão, cada um informa a renda mensal e o app calcula o percentual. Quem vê a renda é escolha da casa: todos, só administradores ou cada um só a sua (padrão). Enquanto alguém não informar a renda, vale o rateio atual.
 - **Aportes fixos (balde comum)**: cada morador aporta um valor fixo por ciclo. Se os gastos forem menores que o balde, a sobra fica no Caixa ou numa caixinha. Se passarem, quem fecha o ciclo escolhe como cobrir o excedente (usar uma caixinha ou dividir).
@@ -172,6 +178,8 @@ Fica em A Casa › Fechamento do Ciclo (também no botão +). No fim do ciclo, o
 Ficam na aba **Pessoal**, com o saldo pessoal líquido (o que eu devo e o que me devem). Para criar: botão + › Empréstimo.
 
 ## Criar
+Um empréstimo registra dinheiro que um morador deve a outro, com ou sem parcelas, e diz se ele é cobrado no fechamento do ciclo ou pago à parte.
+
 - Escolha quem emprestou (credor) e quem tomou (devedor); não podem ser a mesma pessoa. "Inverter Credor e Devedor" troca os dois.
 - **Com parcelas**: valor total, número de parcelas e vencimento da 1ª parcela.
 - **Cobrar no Fechamento do Ciclo**: cada parcela entra no fechamento do ciclo em que vence. Dá para antecipar quando quiser.
@@ -216,6 +224,8 @@ Atalho **Caixinhas** na aba A Casa (Caixinhas & Metas da Casa). É dinheiro prot
 # Cartões, faturas e importação
 
 ## Cartões e formas de pagamento
+As formas de pagamento dizem de onde saiu o dinheiro de cada despesa: cartão, vale, Pix, conta ou dinheiro. É por elas que o app sabe se a despesa sai do Caixa da Casa ou do bolso de um morador, e em que fatura entra.
+
 - Ajustes › Pagamentos e contas › Cartões e Formas de Pagamento › Cadastrar Cartão ou VR. Tipos: cartão de crédito, vale-refeição (VR), vale-alimentação (VA), Pix / débito em conta, conta corrente / Caixa da Casa, dinheiro e outro.
 - Cada forma tem dono: a Casa (compartilhado) ou um morador. O cartão precisa do dia de fechamento e do dia de vencimento da fatura para o app saber em que ciclo cada compra conta.
 - **Quem costuma pagar a fatura** é só uma sugestão: ao registrar o pagamento você escolhe.
@@ -227,6 +237,8 @@ Atalho **Caixinhas** na aba A Casa (Caixinhas & Metas da Casa). É dinheiro prot
 - **Compra parcelada**: uma parcela em cada fatura. Compra parcelada nova da Casa já deixa as próximas parcelas como contas pendentes, e a importação da fatura só confirma.
 
 ## Importar fatura ou extrato
+A importação lê a fatura do cartão ou o extrato da conta, compara com o que já foi lançado e deixa você decidir o destino de cada linha antes de gravar.
+
 - Onde: card **Importar fatura ou extrato** na aba A Casa, ou no menu de cada cartão e conta em Ajustes › Pagamentos e contas. No computador, dá para arrastar o arquivo para a tela.
 - Escolha primeiro o cartão ou a conta de origem. Sem cartão ou conta cadastrados, cadastre em Ajustes › Pagamentos e contas.
 - Formatos: **OFX e CSV** são lidos direto. **PDF e foto** são lidos por IA (precisam da permissão de IA e contam na cota diária); confira as linhas antes de confirmar. CSV com colunas desconhecidas: o app pergunta o que é cada coluna.
@@ -273,7 +285,7 @@ Atalho **Viagens e Projetos** na aba A Casa. Para viagens, reformas, compra de i
 
 # Agenda, tarefas e lista de compras
 
-Tudo é compartilhado com a casa e atualizado na hora para todos.
+Agenda de eventos, tarefas com responsável e listas de compras coletivas. Tudo é compartilhado com a casa e atualizado na hora para todos.
 
 ## Agenda
 - Aba **Agenda**: eventos da casa com data, hora, local, participantes e respostas (vou / não vou).
@@ -297,7 +309,7 @@ Marcar e excluir itens e tarefas entra na fila e é enviado quando a conexão vo
 
 # Relatórios
 
-Aba **Relatórios**, com setas para trocar de ciclo.
+Aba **Relatórios**: mostra como o ciclo está indo e o que ainda vem pela frente, com setas para trocar de ciclo.
 
 - **Prévia do fechamento**: como o fechamento ficaria se o ciclo fechasse hoje, incluindo faturas e contas em aberto pela escolha padrão do fechamento.
 - **Calendário de pagamentos**: o que vence até o fim do ciclo (contas, faturas e parcelas de empréstimo).
@@ -331,7 +343,7 @@ Aba **Relatórios**, com setas para trocar de ciclo.
 - Ajustes › Conta e segurança: trocar e-mail de acesso e senha (para trocar a senha é preciso a atual; esqueceu, saia e use "Esqueci minha senha"), meus padrões de lançamento, lembretes, baixar meus dados e excluir a conta.
 
 ## Planos Free e Premium
-O plano aparece no fim da tela de Ajustes ("Seu plano"). Na casa vale o plano de quem é o dono dela.
+O plano define os limites da conta: leituras de IA por dia, quantas casas, moradores e projetos e se dá para anexar comprovante. Aparece no fim da tela de Ajustes ("Seu plano"). Na casa vale o plano de quem é o dono dela.
 
 | Recurso | Free | Premium |
 |---|---|---|
@@ -379,6 +391,7 @@ Ajustes › Aplicativo › Aparência & Tema: sistema, claro ou escuro.
 ## Central de ajuda
 - Ajustes › **Central de ajuda** (também no topo de Ajuda e feedback e na busca dos Ajustes). Na web, o endereço omnilar.web.app/ajuda abre sem login.
 - Mostra todos os temas desta ajuda, as perguntas frequentes e uma busca que ignora acentos. Toque num tema para ler inteiro.
+- **Ícone ? nas telas**: as telas e blocos principais (Fôlego, Fechamento, Importar fatura, Empréstimos, Caixinhas, Projetos, Relatórios, rateio, cartões, plano e outros) têm um ícone **?** discreto. Ele mostra em poucas linhas o que aquela parte faz e tem o atalho para o tema completo aqui na Central.
 - **Pergunte à IA**: escreva a dúvida e a IA responde na hora usando só esses temas. Embaixo da resposta aparece "Com base em:" com os temas usados; toque para abrir. Perguntar pede login e a permissão de IA.
 - Se a IA não tiver certeza, ou se a resposta depender dos dados da sua casa, aparece **Perguntar à equipe**: abre um chamado de dúvida com a sua pergunta já escrita. Esse chamado vai direto para a equipe, sem outra resposta automática.
 - A pergunta não abre chamado sozinha e não fica guardada. Limite: 30 perguntas por dia por pessoa. Na demonstração a pergunta não vai para a IA.

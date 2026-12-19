@@ -16,6 +16,8 @@ import '../cubit/finance_state.dart';
 import '../../../../core/widgets/save_feedback.dart';
 import '../widgets/third_party_receipts_card.dart';
 import '../widgets/vault_history_dialog.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class SavingsVaultsPage extends StatefulWidget {
   /// Caixinha cujo histórico abre ao chegar por uma notificação.
@@ -786,6 +788,7 @@ class _SavingsVaultsPageState extends State<SavingsVaultsPage> {
       appBar: AppBar(
         title: const Text('Caixinhas & Metas da Casa', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: const [
+          HelpTip.appBar(HelpTopics.savingsVaults),
           PrivacyToggleButton(),
         ],
       ),

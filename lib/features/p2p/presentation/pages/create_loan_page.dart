@@ -15,6 +15,8 @@ import '../../domain/entities/p2p_loan.dart';
 import '../../domain/entities/p2p_installment.dart';
 import '../../domain/services/p2p_calculator.dart';
 import '../cubit/p2p_cubit.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class CreateLoanPage extends StatefulWidget {
   const CreateLoanPage({super.key});
@@ -724,6 +726,7 @@ class _CreateLoanPageState extends State<CreateLoanPage> {
           icon: const Icon(Icons.close_rounded),
           onPressed: () => Navigator.pop(context),
         ),
+        actions: const [HelpTip.appBar(HelpTopics.createLoan)],
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),

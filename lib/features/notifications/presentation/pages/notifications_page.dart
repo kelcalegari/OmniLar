@@ -9,6 +9,8 @@ import '../../../../core/widgets/responsive_container.dart';
 import '../../../capture/presentation/pages/smart_scanner_page.dart';
 import '../../domain/entities/app_notification.dart';
 import '../cubit/notifications_cubit.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 /// Lista do sino, agrupada por dia, com "marcar todas como lidas". Tocar numa
 /// notificação marca como lida e abre o item pelo deeplink.
@@ -59,6 +61,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           appBar: AppBar(
             title: const Text('Notificações', style: TextStyle(fontWeight: FontWeight.bold)),
             actions: [
+              const HelpTip.appBar(HelpTopics.notifications),
               if (state.unreadCount > 0)
                 TextButton.icon(
                   onPressed: () => context.read<NotificationsCubit>().markAllAsRead(),

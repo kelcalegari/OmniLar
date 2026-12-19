@@ -59,6 +59,8 @@ import '../../../../core/widgets/search_shortcut.dart';
 import '../widgets/ai_consent_tile.dart';
 import 'package:flutter/foundation.dart';
 import '../../../../core/utils/app_download.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 part 'settings_groups.dart';
 
@@ -2661,13 +2663,21 @@ class _SettingsPageState extends State<SettingsPage> {
               if (access.access != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Text(
-                    access.access!.plan == AccountPlan.premium && access.access!.planExpiresAt != null
-                        ? 'Seu plano: Premium até ${access.access!.planExpiresAt!.day.toString().padLeft(2, '0')}/'
-                            '${access.access!.planExpiresAt!.month.toString().padLeft(2, '0')}/${access.access!.planExpiresAt!.year}'
-                        : 'Seu plano: ${access.access!.plan.label}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          access.access!.plan == AccountPlan.premium && access.access!.planExpiresAt != null
+                              ? 'Seu plano: Premium até ${access.access!.planExpiresAt!.day.toString().padLeft(2, '0')}/'
+                                  '${access.access!.planExpiresAt!.month.toString().padLeft(2, '0')}/${access.access!.planExpiresAt!.year}'
+                              : 'Seu plano: ${access.access!.plan.label}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                      ),
+                      const HelpTip(HelpTopics.plans, size: 16),
+                    ],
                   ),
                 ),
               // Central de ajuda: temas e perguntas à IA (mesma base da IA do suporte)

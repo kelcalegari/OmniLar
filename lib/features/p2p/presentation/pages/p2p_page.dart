@@ -13,6 +13,8 @@ import '../widgets/cycle_loan_settlement_sheet.dart';
 import '../widgets/installment_group_card.dart';
 import '../widgets/loan_card.dart';
 import 'create_loan_page.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class P2PPage extends StatelessWidget {
   /// Empréstimo a abrir ao entrar (deeplink `/pessoal/emprestimo/{id}`).
@@ -101,6 +103,7 @@ class _P2PPageContentState extends State<_P2PPageContent> {
             appBar: AppBar(
               title: const Text('Empréstimos P2P', style: TextStyle(fontWeight: FontWeight.bold)),
               actions: [
+                const HelpTip.appBar(HelpTopics.loans),
                 IconButton(
                   icon: const Icon(Icons.add_rounded),
                   tooltip: 'Novo Empréstimo',
@@ -325,6 +328,7 @@ class _P2PPageContentState extends State<_P2PPageContent> {
             appBar: AppBar(
               title: const Text('Empréstimos P2P', style: TextStyle(fontWeight: FontWeight.bold)),
               actions: [
+                const HelpTip.appBar(HelpTopics.loans),
                 IconButton(
                   icon: const Icon(Icons.add_rounded),
                   tooltip: 'Novo Empréstimo',

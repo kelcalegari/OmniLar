@@ -18,6 +18,8 @@ import '../../../shopping/domain/entities/shopping_item.dart';
 import '../../../shopping/presentation/cubit/shopping_cubit.dart';
 import '../../../shopping/presentation/cubit/shopping_state.dart';
 import '../../../../core/widgets/save_feedback.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class TasksAndShoppingPage extends StatefulWidget {
   final int initialTabIndex;
@@ -80,6 +82,7 @@ class _TasksAndShoppingPageState extends State<TasksAndShoppingPage> with Single
             'Compras & Tarefas',
             style: TextStyle(fontWeight: FontWeight.bold),
           ),
+          actions: const [HelpTip.appBar(HelpTopics.routine)],
         ),
         body: _buildDesktopDualPane(context, theme),
       );
@@ -91,6 +94,7 @@ class _TasksAndShoppingPageState extends State<TasksAndShoppingPage> with Single
           'Compras & Tarefas',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
+        actions: const [HelpTip.appBar(HelpTopics.routine)],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
           child: Container(

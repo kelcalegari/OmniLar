@@ -11,6 +11,8 @@ import 'package:omni_lar/features/settings/presentation/widgets/ai_key_config_sh
 import '../../../finance/presentation/cubit/finance_cubit.dart';
 import '../../../p2p/presentation/cubit/p2p_cubit.dart';
 import '../../../shopping/presentation/cubit/shopping_cubit.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class AssistantChatPage extends StatefulWidget {
   const AssistantChatPage({super.key});
@@ -156,6 +158,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
                     ],
                   ),
                 ),
+                const HelpTip.appBar(HelpTopics.assistant),
                 IconButton(
                   icon: const Icon(Icons.settings_suggest_outlined),
                   onPressed: _openAiSettings,
