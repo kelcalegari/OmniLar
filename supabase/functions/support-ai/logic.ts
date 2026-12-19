@@ -136,6 +136,10 @@ export interface AnalyzeResult {
   evidence: string[];
   nextSteps: string[];
   draftReply: string;
+  /** Modelo que fez a análise (pode ser o substituto rápido). */
+  model?: string;
+  /** Aviso para o admin, como a troca para o modelo rápido. */
+  notice?: string;
 }
 
 export const ANALYZE_SYSTEM = `Você ajuda o desenvolvedor do app Omni Lar (Flutter + Supabase) a atender chamados.
@@ -186,5 +190,87 @@ export function normalizeAnalyze(raw: unknown): AnalyzeResult {
     evidence: strList(r.evidence),
     nextSteps: strList(r.nextSteps),
     draftReply: String(r.draftReply ?? '').trim(),
+  };
+}
+
+/**
+ * Tempo de cada chamada ao Gemini, por ação. O app perde a conexão se a
+ * função demora demais (por volta de um minuto em rede móvel), então a
+ * análise, que tem o prompt maior, para em 35 s e ainda tenta um modelo
+ * rápido (ANALYZE_FALLBACK_TIMEOUT_MS) antes de desistir.
+ */
+export const AI_TIMEOUTS_MS: Record<keyof typeof DAILY_LIMITS, number> = {
+  suggest: 15_000,
+  answer: 25_000,
+  analyze: 35_000,
+};
+export const ANALYZE_FALLBACK_TIMEOUT_MS = 20_000;
+
+/** Erro da IA traduzido para o app: status HTTP, mensagem e código curto para os registros. */
+export interface DescribedAiError {
+  status: number;
+  code: 'timeout' | 'quota' | 'busy' | 'model' | 'empty' | 'unexpected';
+  message: string;
+}
+
+/**
+ * Traduz um erro do Gemini. [technical] (análise no painel de administração)
+ * inclui modelo, status do Google e o texto do erro; para quem abriu o
+ * chamado a mensagem fica simples.
+ */
+export function describeAiError(error: any, params: { model: string; technical: boolean }): DescribedAiError {
+  const { model, technical } = params;
+  const name = String(error?.name ?? '');
+  const raw = String(error?.message ?? error ?? '').replace(/\s+/g, ' ').trim();
+  const short = raw.length > 300 ? `${raw.slice(0, 300)}…` : raw;
+
+  if (name === 'GeminiTimeoutError') {
+    return {
+      status: 504,
+      code: 'timeout',
+      message: technical
+        ? `${short} Tente de novo ou escolha um modelo mais rápido em Configurações › Modelo da IA.`
+        : 'A IA demorou demais para responder. Tente de novo em instantes.',
+    };
+  }
+  if (name === 'GeminiQuotaExhaustedError') {
+    const scope = error?.scope === 'day' ? 'cota diária esgotada' : 'limite por minuto';
+    return {
+      status: 429,
+      code: 'quota',
+      message: technical
+        ? `Gemini recusou por ${scope} (HTTP ${error?.status ?? 429}, modelo ${model}). ${short}`
+        : 'A IA está ocupada agora. Tente de novo em instantes.',
+    };
+  }
+  if (name === 'GeminiBusyError') {
+    return {
+      status: 503,
+      code: 'busy',
+      message: technical
+        ? `Gemini sobrecarregado ou sem rede depois de 3 tentativas (HTTP ${error?.status ?? 503}, modelo ${model}).`
+        : 'A IA está ocupada agora. Tente de novo em instantes.',
+    };
+  }
+  if (raw.startsWith('Erro na API do Gemini')) {
+    return {
+      status: 502,
+      code: 'model',
+      message: technical ? `${short} (modelo ${model})` : 'Não foi possível usar a IA do suporte agora.',
+    };
+  }
+  if (raw.startsWith('Nenhuma resposta') || raw.startsWith('Falha ao deserializar') || raw.includes('não é JSON')) {
+    return {
+      status: 502,
+      code: 'empty',
+      message: technical
+        ? `O modelo ${model} não devolveu uma análise válida: ${short}`
+        : 'Não foi possível usar a IA do suporte agora.',
+    };
+  }
+  return {
+    status: 500,
+    code: 'unexpected',
+    message: technical ? `Erro inesperado na função support-ai: ${short}` : 'Não foi possível usar a IA do suporte agora.',
   };
 }

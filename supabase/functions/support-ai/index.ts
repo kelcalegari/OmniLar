@@ -15,16 +15,19 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8';
 import { corsHeaders } from '../_shared/cors.ts';
-import { GeminiProvider } from '../_shared/ai_provider.ts';
+import { DEFAULT_GEMINI_MODEL, GeminiProvider } from '../_shared/ai_provider.ts';
 import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { HttpError } from '../_shared/auth.ts';
 import {
+  AI_TIMEOUTS_MS,
   aiMessageBody,
+  ANALYZE_FALLBACK_TIMEOUT_MS,
   ANALYZE_SYSTEM,
   ANSWER_SYSTEM,
   buildAnalyzePrompt,
   buildSuggestPrompt,
   DAILY_LIMITS,
+  describeAiError,
   formatConversation,
   formatLogs,
   maskSupportText,
@@ -44,6 +47,26 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+/** Registra a falha em support_ai_usage, com a causa, para olhar depois no banco. */
+async function logUsageError(
+  // deno-lint-ignore no-explicit-any
+  service: any,
+  row: { userId: string; action: Action; ticketId: string | null; model: string; durationMs: number; error: string },
+) {
+  await service
+    .from('support_ai_usage')
+    .insert({
+      user_id: row.userId,
+      action: row.action,
+      ticket_id: row.ticketId,
+      status: 'error',
+      model: row.model || null,
+      duration_ms: row.durationMs,
+      error: row.error.slice(0, 1000),
+    })
+    .then(() => {}, () => {});
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -55,6 +78,8 @@ serve(async (req) => {
   let userId: string | null = null;
   let action: Action | null = null;
   let ticketId: string | null = null;
+  let model = '';
+  const startedAt = Date.now();
 
   try {
     const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
@@ -85,11 +110,14 @@ serve(async (req) => {
     }
 
     // Modelo escolhido no painel /admin (o segredo AI_MODEL_SUPPORT ficou só como reserva)
+    // Raciocínio baixo e prazo por ação: modelos que "pensam" muito com o prompt
+    // grande da análise passavam de um minuto e o app perdia a conexão ("Falha 0").
     const provider = new GeminiProvider(
       undefined,
       await appModelFor('support', Deno.env.get('AI_MODEL_SUPPORT')),
-      { onModelFallback: fallbackRecorder('support') },
+      { onModelFallback: fallbackRecorder('support'), timeoutMs: AI_TIMEOUTS_MS[action], thinkingLevel: 'low' },
     );
+    model = provider.effectiveModel;
     let result: unknown;
 
     if (action === 'suggest') {
@@ -157,10 +185,10 @@ serve(async (req) => {
           .eq('ticket_id', ticketId)
           .maybeSingle();
         const entries = (Array.isArray(logRow?.entries) ? logRow!.entries : []) as SupportLogEntry[];
-        const ai = await provider.generateChatJson({
+        const request = {
           systemInstruction: ANALYZE_SYSTEM,
           contents: [{
-            role: 'user',
+            role: 'user' as const,
             text: buildAnalyzePrompt({
               kind: ticket.kind,
               title: ticket.title,
@@ -172,25 +200,52 @@ serve(async (req) => {
             }),
           }],
           temperature: 0.2,
-        });
-        result = normalizeAnalyze(ai.data);
+        };
+        let notice: string | undefined;
+        let ai;
+        try {
+          ai = await provider.generateChatJson(request);
+        } catch (e: any) {
+          // O modelo escolhido demorou demais: tenta uma vez com o modelo rápido padrão
+          if (e?.name !== 'GeminiTimeoutError' || provider.effectiveModel === DEFAULT_GEMINI_MODEL) throw e;
+          console.warn(`support-ai analyze: ${e.message} Tentando ${DEFAULT_GEMINI_MODEL}.`);
+          const slowModel = provider.effectiveModel;
+          const fast = new GeminiProvider(undefined, DEFAULT_GEMINI_MODEL, {
+            timeoutMs: ANALYZE_FALLBACK_TIMEOUT_MS,
+            thinkingLevel: 'low',
+          });
+          model = fast.effectiveModel;
+          ai = await fast.generateChatJson(request);
+          notice = `O modelo ${slowModel} passou de ${AI_TIMEOUTS_MS.analyze / 1000} s; esta análise foi feita pelo ${model}. ` +
+            'Se acontecer sempre, escolha um modelo mais rápido em Configurações › Modelo da IA.';
+        }
+        model = model || provider.effectiveModel;
+        result = { ...normalizeAnalyze(ai.data), model, ...(notice ? { notice } : {}) };
       }
     }
 
-    await service.from('support_ai_usage').insert({ user_id: userId, action, ticket_id: ticketId, status: 'success' });
+    await service.from('support_ai_usage').insert({
+      user_id: userId,
+      action,
+      ticket_id: ticketId,
+      status: 'success',
+      model: model || null,
+      duration_ms: Date.now() - startedAt,
+    });
     return json({ success: true, result });
   } catch (error: any) {
+    const durationMs = Date.now() - startedAt;
+    if (error instanceof HttpError) {
+      if (userId && action) await logUsageError(service, { userId, action, ticketId, model, durationMs, error: error.message });
+      return json({ success: false, error: error.message }, error.status);
+    }
+    // A análise é só da administração: lá a mensagem mostra a causa real
+    const described = describeAiError(error, { model: model || 'padrão', technical: action === 'analyze' });
+    const detail = describeAiError(error, { model: model || 'padrão', technical: true }).message;
+    console.error(`support-ai ${action ?? '?'} [${described.code}] modelo=${model || '?'} ${durationMs} ms:`, error?.message ?? error);
     if (userId && action) {
-      await service
-        .from('support_ai_usage')
-        .insert({ user_id: userId, action, ticket_id: ticketId, status: 'error' })
-        .then(() => {}, () => {});
+      await logUsageError(service, { userId, action, ticketId, model, durationMs, error: `[${described.code}] ${detail}` });
     }
-    if (error instanceof HttpError) return json({ success: false, error: error.message }, error.status);
-    if (error?.name === 'GeminiQuotaExhaustedError' || error?.name === 'GeminiBusyError') {
-      return json({ success: false, error: 'A IA está ocupada agora. Tente de novo em instantes.' }, 503);
-    }
-    console.error('support-ai:', error?.message ?? error);
-    return json({ success: false, error: 'Não foi possível usar a IA do suporte agora.' }, 500);
+    return json({ success: false, error: described.message, code: described.code }, described.status);
   }
 });
