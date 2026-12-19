@@ -21,6 +21,7 @@ Projeto novo do zero (app de finanças e organização da casa). Todas as specs 
 | `Documentacao/modulo_importacao_conciliacao.md` | Fatura e extrato |
 | `Documentacao/modulo_calendario.md`, `modulo_lista_de_tarefas.md`, `modulo_lista_de_compras.md` | Organização |
 | `Documentacao/modulo_captura_inteligente.md`, `modulo_assistente_ia.md` | Inteligência |
+| `Documentacao/ajuda/` | Base de ajuda da IA do suporte (linguagem de usuário + técnica). Atualize junto com qualquer mudança visível e rode `dart run scripts/gerar_base_ajuda.dart` |
 
 ## Procedimento
 1. Antes de implementar ou alterar um módulo, leia o arquivo do módulo **e** as seções relevantes de `arquitetura_tecnica.md` e das regras transversais do mestre.
