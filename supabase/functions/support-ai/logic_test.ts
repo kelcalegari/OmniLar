@@ -1,6 +1,8 @@
 import { assertEquals, assert } from 'https://deno.land/std@0.168.0/testing/asserts.ts';
 import {
   aiMessageBody,
+  ANALYZE_SYSTEM,
+  ANSWER_SYSTEM,
   formatConversation,
   formatLogs,
   maskSupportText,
@@ -53,4 +55,11 @@ Deno.test('normalizeAnalyze preenche listas vazias', () => {
 Deno.test('formatConversation avisa do print de tela', () => {
   const out = formatConversation([{ author_kind: 'user', body: 'olha', attachment_path: 't/a.png' }]);
   assert(out.includes('[anexou um print de tela]'));
+});
+
+Deno.test('as instruções levam a base de ajuda gerada', () => {
+  assert(ANSWER_SYSTEM.includes('# Fechamento do ciclo (Super Pix)'));
+  assert(!ANSWER_SYSTEM.includes('# Registros técnicos e erros comuns'));
+  assert(ANALYZE_SYSTEM.includes('# Fechamento do ciclo (Super Pix)'));
+  assert(ANALYZE_SYSTEM.includes('# Registros técnicos e erros comuns'));
 });

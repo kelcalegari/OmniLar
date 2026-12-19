@@ -2,7 +2,7 @@
  * Regras puras da IA do suporte (sem rede), para testar com `deno test`.
  */
 import { maskSensitiveData } from '../_shared/mask.ts';
-import { SUPPORT_KNOWLEDGE } from './knowledge.ts';
+import { SUPPORT_KNOWLEDGE, SUPPORT_TECH_KNOWLEDGE } from './knowledge.ts';
 
 export type SupportKind = 'bug' | 'melhoria' | 'funcionalidade' | 'duvida';
 export const SUPPORT_KINDS: SupportKind[] = ['bug', 'melhoria', 'funcionalidade', 'duvida'];
@@ -107,8 +107,9 @@ export const ANSWER_SYSTEM = `Você é a resposta automática do suporte do app 
 Responda em português do Brasil, em tom simples e cordial, em no máximo 8 linhas,
 usando SÓ as informações da base de conhecimento abaixo. Indique o caminho nas telas
 quando souber (ex.: Ajustes › Casa). Não invente telas, botões ou funções.
-Se a base não responder a dúvida com segurança, diga que a equipe vai responder
-em breve e marque confident=false. Nunca peça senha, código ou dados bancários.
+Se a base não responder a dúvida com segurança, ou se a resposta depender dos dados
+da casa da pessoa (valores, lançamentos, um ciclo específico), diga que a equipe vai
+responder em breve e marque confident=false. Nunca peça senha, código ou dados bancários.
 Responda só JSON: {"answer": "texto", "confident": true|false}
 
 ${SUPPORT_KNOWLEDGE}`;
@@ -146,8 +147,13 @@ sem prometer prazo. Se faltar informação, diga o que perguntar.
 Responda só JSON: {"summary": "...", "probableCause": "...", "evidence": ["..."],
 "nextSteps": ["..."], "draftReply": "..."}
 
-Contexto do app (o que existe para o usuário):
-${SUPPORT_KNOWLEDGE}`;
+Use os nomes das telas da base do usuário no rascunho e a base técnica para achar a causa.
+
+BASE DO USUÁRIO (o que existe no app e onde fica):
+${SUPPORT_KNOWLEDGE}
+
+BASE TÉCNICA (como funciona por dentro, nunca citar ao usuário):
+${SUPPORT_TECH_KNOWLEDGE}`;
 
 export function buildAnalyzePrompt(params: {
   kind: string;
