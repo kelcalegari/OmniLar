@@ -4,6 +4,14 @@
  * com suporte nativo ao modelo BYOK (Bring Your Own Key) configurado pelo usuário.
  */
 
+/**
+ * Modelo usado quando nem o app nem os segredos (AI_MODEL_*) escolhem um.
+ * Igual ao padrão do app (lib/core/services/ai_config_service.dart). O antigo
+ * 'gemini-1.5-flash' foi desativado pelo Google e passou a responder 404, o
+ * que derrubava a IA do suporte (ela não recebe modelo do app).
+ */
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite';
+
 export interface StructuredAiResponse<T> {
   data: T;
   rawText: string;
@@ -128,7 +136,7 @@ export class GeminiProvider implements AiProvider {
     // 1. Prioridade: Chave e modelo customizados pelo usuário (BYOK - Bring Your Own Key)
     // 2. Fallback: Chave e modelo padrão do sistema configurados nos segredos do Supabase
     this.apiKey = userApiKey?.trim() || Deno.env.get('GEMINI_API_KEY') || '';
-    this.model = userModel?.trim() || Deno.env.get('AI_MODEL_CHAT') || Deno.env.get('AI_MODEL_VISION') || 'gemini-1.5-flash';
+    this.model = userModel?.trim() || Deno.env.get('AI_MODEL_CHAT') || Deno.env.get('AI_MODEL_VISION') || DEFAULT_GEMINI_MODEL;
 
     if (!this.apiKey) {
       throw new Error(

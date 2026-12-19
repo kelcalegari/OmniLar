@@ -23,24 +23,15 @@ class AuthCubit extends Cubit<AuthState> {
       if (user == null) {
         if (!isClosed) emit(const AuthState(status: AuthStatus.unauthenticated));
       } else {
-        final house = _repository.currentHouse;
-        List<House> houses = const [];
+        // Avisa já com o que tem: sem internet, buscar a lista de casas pode
+        // levar vários segundos, e a tela de abertura não deve esperar por ela
+        _emitSignedIn(user, _repository.currentHouse, _knownHouses());
+        List<House>? houses;
         try {
           houses = await _repository.getUserHouses();
         } catch (_) {}
-        if (isClosed) return;
-        if (house == null) {
-          emit(AuthState(status: AuthStatus.authenticatedNoHouse, user: user, userHouses: houses));
-        } else {
-          emit(
-            AuthState(
-              status: AuthStatus.authenticatedWithHouse,
-              user: user,
-              house: house,
-              userHouses: houses,
-            ),
-          );
-        }
+        if (isClosed || houses == null || state.user?.id != user.id) return;
+        _emitSignedIn(state.user!, _repository.currentHouse, houses);
       }
     });
 
@@ -72,6 +63,29 @@ class AuthCubit extends Cubit<AuthState> {
         }
       }
     });
+  }
+
+  /// Casas já conhecidas, para não esperar a rede ao avisar que entrou.
+  List<House> _knownHouses() {
+    if (state.userHouses.isNotEmpty) return state.userHouses;
+    final house = _repository.currentHouse;
+    return house == null ? const [] : [house];
+  }
+
+  void _emitSignedIn(UserProfile user, House? house, List<House> houses) {
+    if (isClosed) return;
+    if (house == null) {
+      emit(AuthState(status: AuthStatus.authenticatedNoHouse, user: user, userHouses: houses));
+    } else {
+      emit(
+        AuthState(
+          status: AuthStatus.authenticatedWithHouse,
+          user: user,
+          house: house,
+          userHouses: houses,
+        ),
+      );
+    }
   }
 
   Future<void> checkAuthStatus() async {

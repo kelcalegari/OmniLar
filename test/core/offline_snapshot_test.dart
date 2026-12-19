@@ -71,6 +71,22 @@ void main() {
     expect(snapshot.showingSince.value, isNull);
   });
 
+  test('No modo só cópia, não chama a rede e acende a faixa', () async {
+    await snapshot.row('profile', () async => {'full_name': 'Ana'});
+    await settle();
+    var called = false;
+    final row = await snapshot.cacheOnly(() => snapshot.row('profile', () async {
+          called = true;
+          return {'full_name': 'Rede'};
+        }));
+    expect(called, isFalse);
+    expect(row!['full_name'], 'Ana');
+    expect(snapshot.showingSince.value, isNotNull);
+    expect(snapshot.isCacheOnly, isFalse);
+    // Sem cópia guardada, o erro segue adiante
+    expect(() => snapshot.cacheOnly(() => snapshot.rows('nada', () async => [])), throwsStateError);
+  });
+
   testWidgets('A faixa aparece só enquanto a cópia está em uso', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: OfflineBanner(snapshot: snapshot, child: const Scaffold(body: Text('Casa'))),

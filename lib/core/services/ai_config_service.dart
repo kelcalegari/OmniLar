@@ -32,7 +32,7 @@ class AiConfigService {
     }
   }
 
-  /// Retorna o modelo selecionado pelo usuário (ou o padrão 'gemini-1.5-flash').
+  /// Retorna o modelo selecionado pelo usuário (ou o padrão [defaultModel]).
   Future<String> getSelectedModel() async {
     if (_secureStorage == null) return defaultModel;
     try {
