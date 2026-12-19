@@ -22,8 +22,12 @@ import {
  * estado e devolve loja, data, total e itens no mesmo formato do capture-read.
  * O layout padrão da Sefaz é lido sem IA; outro layout vai para a IA como texto.
  *
- * Falha devolve `reason` (unavailable, captcha, not_found, invalid_qr, quota)
- * com uma mensagem simples; o detalhe técnico fica só no log da função.
+ * Falha devolve `reason` (unavailable, captcha, not_found, invalid_qr, quota,
+ * needs_ai) com uma mensagem simples; o detalhe técnico fica só no log da função.
+ *
+ * `allowAi: false` (quem ainda não deu a permissão da IA): lê o layout padrão
+ * e, se precisar da IA, devolve `needs_ai` sem enviar nada; o app pergunta e
+ * chama de novo. Sem o campo, vale como antes (pode usar a IA).
  */
 
 const FETCH_TIMEOUT_MS = 15_000;
@@ -31,7 +35,7 @@ const MAX_PAGE_BYTES = 3_000_000;
 const MAX_REDIRECTS = 5;
 const MAX_AI_TEXT_CHARS = 60_000;
 
-type FailureReason = 'unavailable' | 'captcha' | 'not_found' | 'invalid_qr' | 'quota';
+type FailureReason = 'unavailable' | 'captcha' | 'not_found' | 'invalid_qr' | 'quota' | 'needs_ai';
 
 const MESSAGES: Record<FailureReason, string> = {
   unavailable: 'A Sefaz não respondeu agora.',
@@ -40,6 +44,7 @@ const MESSAGES: Record<FailureReason, string> = {
   invalid_qr: 'Esse QR não parece ser de uma nota fiscal.',
   quota: 'A cota diária gratuita de leitura de documentos desta casa foi atingida. ' +
     'Adicione sua chave gratuita do Google AI Studio em Ajustes > Assistente IA para continuar.',
+  needs_ai: 'Esta Sefaz usa um formato que só a leitura por IA entende.',
 };
 
 const STATUS: Record<FailureReason, number> = {
@@ -48,6 +53,7 @@ const STATUS: Record<FailureReason, number> = {
   not_found: 404,
   invalid_qr: 400,
   quota: 429,
+  needs_ai: 409,
 };
 
 /** Consulta que não deu certo: o motivo vai para o app, o detalhe para o log. */
@@ -138,7 +144,7 @@ serve(async (req) => {
 
   try {
     const body = await req.json();
-    const { url: rawUrl, userApiKey, userModel, houseId: requestedHouseId } = body;
+    const { url: rawUrl, userApiKey, userModel, houseId: requestedHouseId, allowAi } = body;
 
     const { userId, houseId, supabaseClient } = await requireHouseMember(req, requestedHouseId);
 
@@ -171,7 +177,10 @@ serve(async (req) => {
       throw new LookupFailure(notFound ? 'not_found' : 'invalid_qr', `${page.url.host}: ${refusal}`);
     }
 
-    // Layout desconhecido: a IA lê o texto da página
+    // Layout desconhecido: a IA lê o texto da página, se a pessoa permitiu
+    if (allowAi === false) {
+      throw new LookupFailure('needs_ai', `layout desconhecido em ${page.url.host}, sem permissão da IA`);
+    }
     const text = maskSensitiveData(pageText(page.html)).slice(0, MAX_AI_TEXT_CHARS);
     if (text.length < 80) {
       throw new LookupFailure('unavailable', `página vazia em ${page.url.host}`);

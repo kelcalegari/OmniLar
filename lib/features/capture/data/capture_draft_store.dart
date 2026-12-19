@@ -1,5 +1,6 @@
 import 'package:clock/clock.dart';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -91,5 +92,85 @@ class CaptureDraftStore {
     try {
       await _storage?.delete(key: _key(scope));
     } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------------------
+  // Leitura pendente: arquivo que a IA ainda vai ler (sem internet ou IA
+  // ocupada). Fica guardado para a leitura recomeçar mesmo depois de fechar o app.
+  // ---------------------------------------------------------------------------
+
+  static String _pendingKey(String scope) => 'omnilar_capture_pending_read_$scope';
+  final Map<String, PendingCaptureRead> _pendingCache = {};
+
+  Future<void> savePendingRead(PendingCaptureRead read, [String? houseId]) async {
+    final scope = _resolvedScope(houseId);
+    _pendingCache[scope] = read;
+    if (read.bytes.length > CaptureDraftCodec.maxAttachmentPersistBytes) return;
+    try {
+      await _storage?.write(key: _pendingKey(scope), value: jsonEncode(read.toJson()));
+    } catch (_) {
+      // Fica só na memória enquanto o app estiver aberto
+    }
+  }
+
+  Future<PendingCaptureRead?> loadPendingRead([String? houseId]) async {
+    final scope = _resolvedScope(houseId);
+    final cached = _pendingCache[scope];
+    if (cached != null) return cached;
+    try {
+      final text = await _storage?.read(key: _pendingKey(scope));
+      if (text == null || text.isEmpty) return null;
+      final read = PendingCaptureRead.fromJson((jsonDecode(text) as Map).cast<String, dynamic>());
+      if (read == null || isExpired(read.savedAt)) {
+        await clearPendingRead(scope);
+        return null;
+      }
+      return _pendingCache[scope] = read;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearPendingRead([String? houseId]) async {
+    final scope = _resolvedScope(houseId);
+    _pendingCache.remove(scope);
+    try {
+      await _storage?.delete(key: _pendingKey(scope));
+    } catch (_) {}
+  }
+}
+
+/// Arquivo à espera da leitura por IA.
+class PendingCaptureRead {
+  final Uint8List bytes;
+  final String fileName;
+  final String mimeType;
+  final DateTime savedAt;
+
+  const PendingCaptureRead({
+    required this.bytes,
+    required this.fileName,
+    required this.mimeType,
+    required this.savedAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'fileName': fileName,
+        'mimeType': mimeType,
+        'savedAt': savedAt.toIso8601String(),
+        'bytesBase64': base64Encode(bytes),
+      };
+
+  static PendingCaptureRead? fromJson(Map<String, dynamic> json) {
+    try {
+      return PendingCaptureRead(
+        bytes: Uint8List.fromList(base64Decode(json['bytesBase64'] as String)),
+        fileName: json['fileName'] as String,
+        mimeType: json['mimeType'] as String,
+        savedAt: DateTime.parse(json['savedAt'] as String),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 }

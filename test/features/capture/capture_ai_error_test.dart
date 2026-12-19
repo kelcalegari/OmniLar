@@ -43,9 +43,24 @@ void main() {
       expect(e.retryAfterSeconds, 30);
     });
 
-    test('erro que não é limite nem instabilidade segue o fluxo antigo', () {
+    test('recusa (4xx) não vale tentar de novo: segue para preencher à mão', () {
       expect(CaptureAiError.fromServer(400, {'error': 'x'}), isNull);
-      expect(CaptureAiError.fromServer(500, {'error': 'x'}), isNull);
+      expect(CaptureAiError.fromServer(413, {'error': 'x'}), isNull);
+    });
+
+    test('servidor fora do ar (500, 502, 504) guarda a foto para tentar depois', () {
+      for (final status in [500, 502, 504]) {
+        final e = CaptureAiError.fromServer(status, {'error': 'x'})!;
+        expect(e.scope, CaptureAiScope.server, reason: '$status');
+        expect(e.canRetry, isTrue);
+      }
+    });
+
+    test('sem internet pode tentar de novo quando a conexão voltar', () {
+      final e = CaptureAiError.offline();
+      expect(e.scope, CaptureAiScope.offline);
+      expect(e.canRetry, isTrue);
+      expect(e.retryAfterSeconds, 30);
     });
   });
 }

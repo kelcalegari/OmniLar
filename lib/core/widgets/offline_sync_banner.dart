@@ -39,6 +39,10 @@ class _OfflineSyncHostState extends State<OfflineSyncHost> with WidgetsBindingOb
     if (sl.isRegistered<CaptureBackgroundQueue>()) {
       _captureQueue = sl<CaptureBackgroundQueue>();
       _captureQueue!.state.addListener(_onCaptureQueueChanged);
+      // Leitura por IA guardada sem internet (app fechado no meio): recomeça
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_captureQueue?.restorePending());
+      });
     }
     if (!sl.isRegistered<OfflineSyncService>()) return;
 
@@ -81,7 +85,11 @@ class _OfflineSyncHostState extends State<OfflineSyncHost> with WidgetsBindingOb
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _send();
+    if (state != AppLifecycleState.resumed) return;
+    _send();
+    // Voltou ao app: a leitura que esperava a internet tenta já (ou recomeça)
+    _captureQueue?.retryNow();
+    unawaited(_captureQueue?.restorePending());
   }
 
   int get _pendingCount => _sync?.pendingForCurrentScope.length ?? 0;

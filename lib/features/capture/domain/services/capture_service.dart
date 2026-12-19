@@ -1,13 +1,15 @@
 import 'package:clock/clock.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException, SupabaseClient;
+import '../../../../core/network/offline_sync_service.dart';
 import '../../../../core/network/supabase_config.dart';
 import '../../../../core/domain/value_objects/money.dart';
 import '../../../../core/services/ai_config_service.dart';
 import '../entities/capture_proposal.dart';
 import 'boleto_code.dart';
-import 'boleto_parser.dart';
+import 'pdf_text.dart';
 import '../../../../core/ai/ai_consent.dart';
 
 class CaptureService {
@@ -43,26 +45,44 @@ class CaptureService {
 
     final client = SupabaseConfig.client;
     if (client == null) throw NfceLookupError.of(NfceLookupReason.unavailable);
-    // Layout desconhecido da Sefaz vai para a IA: precisa da permissão
-    if (!await AiConsent.request()) {
-      throw NfceLookupError.fromServer('unavailable', 'Para consultar a nota, permita a leitura por IA.');
+
+    // O layout padrão da Sefaz é lido sem IA: só pergunta a permissão se a
+    // página for de um formato que precisa dela (o servidor responde needs_ai)
+    var allowAi = AiConsent.isGiven();
+    Object? data;
+    while (true) {
+      try {
+        data = await _invokeNfceRead(client, qrUrl, allowAi: allowAi);
+        break;
+      } on NfceLookupError catch (e) {
+        if (e.reason != NfceLookupReason.needsAi || allowAi) rethrow;
+        if (!await AiConsent.request()) {
+          throw const NfceLookupError(NfceLookupReason.needsAi, 'Para consultar esta nota, permita a leitura por IA.');
+        }
+        allowAi = true;
+      }
     }
 
+    final analysis = data is Map<String, dynamic> ? data['analysis'] : null;
+    if (analysis is! Map<String, dynamic>) throw NfceLookupError.of(NfceLookupReason.unavailable);
+    return nfceProposalFromAnalysis(analysis, qrUrl: qrUrl);
+  }
+
+  Future<Object?> _invokeNfceRead(SupabaseClient client, String qrUrl, {required bool allowAi}) async {
     final userApiKey = await aiConfigService.getUserApiKey();
     final userModel = await aiConfigService.getSelectedModel();
-
-    Object? data;
     try {
       final response = await client.functions.invoke(
         'nfce-read',
         body: {
           'url': qrUrl,
           'houseId': ?getCurrentHouseId?.call(),
+          'allowAi': allowAi,
           if (userApiKey != null && userApiKey.isNotEmpty) 'userApiKey': userApiKey,
           'userModel': userModel,
         },
       );
-      data = response.data;
+      return response.data;
     } on FunctionException catch (e) {
       final details = e.details;
       throw NfceLookupError.fromServer(
@@ -72,10 +92,6 @@ class CaptureService {
     } catch (_) {
       throw NfceLookupError.of(NfceLookupReason.unavailable);
     }
-
-    final analysis = data is Map<String, dynamic> ? data['analysis'] : null;
-    if (analysis is! Map<String, dynamic>) throw NfceLookupError.of(NfceLookupReason.unavailable);
-    return nfceProposalFromAnalysis(analysis, qrUrl: qrUrl);
   }
 
   /// Resposta do nfce-read vira proposta de nota já paga, com os itens.
@@ -147,23 +163,78 @@ class CaptureService {
     return [for (var i = 0; i < positives.length; i++) (positives[i].$1, positives[i].$2 - cuts[i])];
   }
 
+  /// Tempo máximo de uma leitura por IA: com rede ruim, melhor guardar a foto
+  /// e tentar depois do que deixar a tela girando.
+  static const readTimeout = Duration(seconds: 60);
+
+  /// Boleto a partir do código (lido pela câmera, digitado, colado ou achado
+  /// no texto do PDF). Lança [BoletoCodeError] quando os dígitos não conferem.
+  static CaptureProposal proposalFromBoletoCode(String raw, {String? title}) {
+    final code = BoletoCodeReader.read(raw);
+    return CaptureProposal(
+      id: 'prop_boleto_${clock.now().millisecondsSinceEpoch}',
+      documentType: DocumentType.boleto,
+      title: title ?? code.suggestedTitle,
+      totalAmount: code.amount ?? const Money(0),
+      date: code.dueDate ?? clock.now(),
+      dueDate: code.dueDate,
+      rawCode: code.digitableLine,
+      capturedAt: clock.now(),
+    );
+  }
+
+  // Linha do boleto bancário: 00000.00000 00000.000000 00000.000000 0 00000000000000
+  static final _bankLine = RegExp(r'\d{5}\.?\d{5}\s*\d{5}\.?\d{6}\s*\d{5}\.?\d{6}\s*\d\s*\d{14}');
+  // Linha da conta de consumo: 4 blocos de 11 dígitos + verificador, começando com 8
+  static final _utilityLine = RegExp(r'8\d{10}[\s-]*\d\s*\d{11}[\s-]*\d\s*\d{11}[\s-]*\d\s*\d{11}[\s-]*\d');
+  static final _digitRun = RegExp(r'(?<!\d)(\d{44}|\d{47}|\d{48})(?!\d)');
+
+  /// Procura no texto um código de boleto que confere (bancário ou conta de
+  /// consumo, com ou sem pontuação). Nulo quando nenhum confere.
+  static CaptureProposal? findBoletoInText(String text) {
+    final candidates = [
+      for (final m in _bankLine.allMatches(text)) m.group(0)!,
+      for (final m in _utilityLine.allMatches(text)) m.group(0)!,
+      for (final m in _digitRun.allMatches(text)) m.group(1)!,
+    ];
+    for (final candidate in candidates) {
+      try {
+        return proposalFromBoletoCode(candidate);
+      } on BoletoCodeError {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  /// Boleto lido só no aparelho, sem IA: procura o código no texto do PDF
+  /// (descomprimido) ou nos bytes do arquivo.
+  static CaptureProposal? localBoletoFromFile(Uint8List bytes, {required String fileName}) {
+    try {
+      final isPdf = fileName.toLowerCase().endsWith('.pdf') || PdfText.looksLikePdf(bytes);
+      final text = isPdf ? PdfText.extract(bytes) : latin1.decode(bytes, allowInvalid: true);
+      final proposal = findBoletoInText(text);
+      if (proposal == null) return null;
+      return fileName.toLowerCase().contains('condom') ? proposal.copyWith(title: 'Taxa de Condomínio') : proposal;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Processa arquivo de imagem ou documento PDF via Edge Function e Gemini Vision OCR.
-  /// Aplica a regra "Código Primeiro": tenta identificar linha digitável de boleto antes da IA.
+  /// Aplica a regra "Código Primeiro": procura o código do boleto no próprio
+  /// arquivo; a IA completa (itens, beneficiário) e, se ela falhar, o código vale.
+  ///
+  /// Sem internet, servidor fora do ar ou tempo esgotado lança [CaptureAiError]
+  /// (escopo offline ou server) para a tela guardar o arquivo e tentar depois.
   Future<CaptureProposal> processDocumentFile({
     required Uint8List bytes,
     required String fileName,
     required String mimeType,
   }) async {
-    // 1. CÓDIGO PRIMEIRO (RN do Omni Lar): Tenta buscar boleto diretamente no texto embutido
-    CaptureProposal? codeProposal;
+    // 1. CÓDIGO PRIMEIRO (RN do Omni Lar): boleto achado no próprio arquivo
+    final codeProposal = localBoletoFromFile(bytes, fileName: fileName);
     CaptureAiError? aiError;
-    try {
-      final rawText = latin1.decode(bytes, allowInvalid: true);
-      final foundLine = BoletoParser.findBoletoLineInText(rawText);
-      if (foundLine != null) {
-        codeProposal = BoletoParser.parseBoletoBancario(rawLine: foundLine);
-      }
-    } catch (_) {}
 
     final client = SupabaseConfig.client;
 
@@ -184,7 +255,7 @@ class CaptureService {
             if (userApiKey != null && userApiKey.isNotEmpty) 'userApiKey': userApiKey,
             'userModel': userModel,
           },
-        );
+        ).timeout(readTimeout);
 
         final data = response.data;
         if (data is Map<String, dynamic> && data['error'] == null) {
@@ -275,16 +346,13 @@ class CaptureService {
     } on FunctionException catch (e) {
       // Limite ou instabilidade do Gemini: a tela oferece esperar ou preencher à mão
       aiError = CaptureAiError.fromServer(e.status, e.details);
-    } catch (_) {
-      // Falha ou indisponibilidade da Edge Function -> segue para código/fallback
+    } catch (e) {
+      // Sem internet ou tempo esgotado: guardar e tentar quando a conexão voltar
+      if (OfflineSyncService.isNetworkError(e)) aiError = CaptureAiError.offline();
     }
 
     // Se a IA não retornou, mas o leitor por código local identificou o boleto:
-    if (codeProposal != null && codeProposal.totalAmount.cents > 0) {
-      return codeProposal.copyWith(
-        title: fileName.toLowerCase().contains('condom') ? 'Taxa de Condomínio' : codeProposal.title,
-      );
-    }
+    if (codeProposal != null && codeProposal.totalAmount.cents > 0) return codeProposal;
 
     // Sem código que resolva: a tela decide entre tentar de novo e preencher à mão
     if (aiError != null) throw aiError;
@@ -313,9 +381,9 @@ class CaptureService {
 }
 
 /// Por que a IA não leu o documento: minute e server passam esperando;
-/// day (cota diária) e off (IA desligada no painel ou teto de gasto) não
-/// passam esperando.
-enum CaptureAiScope { minute, day, server, off }
+/// offline (sem internet) passa quando a conexão volta; day (cota diária) e
+/// off (IA desligada no painel ou teto de gasto) não passam esperando.
+enum CaptureAiScope { minute, day, server, off, offline }
 
 /// Limite ou instabilidade do Gemini na leitura de um documento. A captura não
 /// se perde: a tela oferece tentar de novo (com contagem) ou preencher à mão.
@@ -329,7 +397,18 @@ class CaptureAiError implements Exception {
 
   bool get canRetry => scope != CaptureAiScope.day && scope != CaptureAiScope.off;
 
-  /// Resposta de erro do capture-read. Nulo quando não é limite nem instabilidade.
+  /// Sem internet (ou rede tão ruim que o tempo esgotou).
+  factory CaptureAiError.offline() => const CaptureAiError(
+        CaptureAiScope.offline,
+        'Sem conexão com a internet agora.',
+        retryAfterSeconds: 30,
+      );
+
+  /// Status de servidor fora do ar ou sobrecarregado: vale tentar de novo.
+  static const _serverDown = {500, 502, 503, 504, 546};
+
+  /// Resposta de erro do capture-read. Nulo quando é uma recusa (4xx) que
+  /// tentar de novo não resolve.
   static CaptureAiError? fromServer(int status, Object? details) {
     final map = details is Map ? details : const {};
     final scope = switch (map['scope']) {
@@ -337,7 +416,9 @@ class CaptureAiError implements Exception {
       'day' => CaptureAiScope.day,
       'server' => CaptureAiScope.server,
       'off' => CaptureAiScope.off,
-      _ => status == 429 ? CaptureAiScope.minute : (status == 503 ? CaptureAiScope.server : null),
+      _ => status == 429
+          ? CaptureAiScope.minute
+          : (_serverDown.contains(status) ? CaptureAiScope.server : null),
     };
     if (scope == null) return null;
     final retry = (map['retry_after_s'] as num?)?.toInt();
@@ -353,7 +434,7 @@ class CaptureAiError implements Exception {
   String toString() => message;
 }
 
-enum NfceLookupReason { unavailable, captcha, stateWithoutLookup, notFound, invalidQr, quota, other }
+enum NfceLookupReason { unavailable, captcha, stateWithoutLookup, notFound, invalidQr, quota, needsAi, other }
 
 /// Falha ao consultar a NFC-e na Sefaz: o motivo e o que aconteceu, em
 /// palavras simples (o que fazer em seguida fica com a tela).
@@ -381,6 +462,7 @@ class NfceLookupError implements Exception {
       'not_found' => NfceLookupReason.notFound,
       'invalid_qr' => NfceLookupReason.invalidQr,
       'quota' => NfceLookupReason.quota,
+      'needs_ai' => NfceLookupReason.needsAi,
       _ => null,
     };
     if (known != null && _messages.containsKey(known)) return NfceLookupError.of(known);
