@@ -7,7 +7,7 @@ double? _num(Object? v) => v is num ? v.toDouble() : (v is String ? double.tryPa
 
 /// Ações do suporte com limite diário por pessoa, e o padrão do código
 /// (supabase/functions/support-ai/logic.ts, DAILY_LIMITS).
-const supportLimitDefaults = {'ask': 30, 'answer': 15, 'suggest': 40, 'analyze': 200};
+const supportLimitDefaults = {'ask': 10, 'answer': 15, 'suggest': 40, 'analyze': 200};
 
 const supportLimitLabels = {
   'ask': 'Pergunte à IA (Central)',

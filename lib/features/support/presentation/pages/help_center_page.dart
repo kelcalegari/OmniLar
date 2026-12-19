@@ -224,7 +224,7 @@ class _AskCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Ela responde na hora usando só os temas desta Central e mostra de qual tema tirou a resposta.',
+              'Primeiro procuro a resposta nos temas desta Central. Se não achar, a IA responde usando só esses temas e mostra de onde tirou.',
               style: TextStyle(fontSize: 13, color: Colors.grey),
             ),
             const SizedBox(height: 10),
@@ -310,6 +310,33 @@ class _AnswerCard extends StatelessWidget {
             Text('Procurando a resposta nos temas…'),
           ],
         );
+      case HelpAskStatus.local:
+        final faq = state.localAnswer?.faq;
+        body = Column(
+          key: const Key('help_local_answer'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.menu_book_outlined, size: 16, color: theme.colorScheme.primary),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Achei nos temas da Central',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (faq != null) ...[
+              Text(faq.question, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              HelpMarkdown(faq.answer),
+            ] else
+              const Text('Estes temas falam do que você perguntou. Abra o que fizer mais sentido.'),
+          ],
+        );
       case HelpAskStatus.declined:
         body = const Text('Sem a permissão de IA a pergunta não é enviada. Use a busca abaixo ou pergunte à equipe.');
       case HelpAskStatus.failure:
@@ -343,8 +370,9 @@ class _AnswerCard extends StatelessWidget {
         );
     }
 
+    final local = state.askStatus == HelpAskStatus.local;
     final showTeam = signedIn && state.askStatus != HelpAskStatus.asking;
-    final unsure = state.askStatus != HelpAskStatus.answered || answer == null || !answer.confident;
+    final unsure = !local && (state.askStatus != HelpAskStatus.answered || answer == null || !answer.confident);
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -361,7 +389,7 @@ class _AnswerCard extends StatelessWidget {
             if (state.askStatus != HelpAskStatus.asking && related.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
-                cited ? 'Com base em:' : 'Temas que podem ajudar:',
+                cited && !local ? 'Com base em:' : 'Temas que podem ajudar:',
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 4),
@@ -378,8 +406,17 @@ class _AnswerCard extends StatelessWidget {
                 ],
               ),
             ],
-            if (showTeam) ...[
+            if (local && signedIn && !state.aiPaused) ...[
               const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                key: const Key('help_local_ask_ai'),
+                onPressed: () => context.read<HelpCenterCubit>().ask(state.askedQuestion, skipLocal: true),
+                icon: const Icon(Icons.auto_awesome_rounded),
+                label: const Text('Não resolveu? Perguntar à IA'),
+              ),
+            ],
+            if (showTeam) ...[
+              SizedBox(height: local ? 4 : 12),
               if (unsure)
                 FilledButton.icon(
                   onPressed: () => context.push(helpTicketLink(state.askedQuestion)),
