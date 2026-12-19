@@ -82,3 +82,11 @@ Se o app Android estiver cadastrado no Firebase com SHA-1, adicione também o da
 O Android só instala uma atualização assinada com a mesma chave da versão instalada. Quem tem o APK assinado com a chave de debug verá "App não instalado" (conflito de pacote) ao abrir o APK novo. Essa pessoa precisa **desinstalar o Omni Lar e instalar o APK novo**. Os dados da casa ficam no servidor e voltam ao entrar de novo; perde-se só o que é deste aparelho (sessão, cópia offline, lançamentos na fila ainda não enviados e a revisão de importação em andamento). Antes de desinstalar, abra o app com internet para a fila enviar o que estiver pendente.
 
 Depois dessa troca única, as próximas versões instalam por cima normalmente, desde que a mesma chave seja usada.
+
+## Tamanho do APK e símbolos do Sentry
+
+O Supabase Storage aceita arquivos de até 50 MB. Em 19/12/2026 o APK chegou a 51 MB e o upload falhou, então o build (CI e scripts `deploy.ps1` e `publicar_apk_supabase.ps1`) passou a usar `--obfuscate --split-debug-info=build/symbols`, que tira os nomes e os símbolos de depuração do código Dart.
+
+- Os símbolos ficam no artefato `OmniLar-Android-debug-symbols` de cada execução do CI (90 dias).
+- Para os erros do APK aparecerem legíveis no Sentry, adicione os secrets `SENTRY_AUTH_TOKEN` (token com permissão `project:releases`), `SENTRY_ORG` e `SENTRY_PROJECT` (os slugs da organização e do projeto). Sem eles, o passo "Send Debug Symbols to Sentry" só avisa.
+- Se o APK voltar a passar de 50 MB, o passo "Upload APK to Supabase Storage" para com a mensagem "APK acima de 50 MB", e o APK continua disponível no artefato do GitHub.
