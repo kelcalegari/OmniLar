@@ -3,6 +3,7 @@ import '../../../finance/domain/entities/card_invoice_breakdown.dart';
 import '../entities/imported_statement_line.dart';
 import '../entities/installment_plan.dart';
 import '../services/import_session.dart';
+import '../services/invoice_check.dart';
 import '../services/installment_purchase.dart';
 
 /// Uma importação já confirmada, para o histórico.
@@ -98,6 +99,21 @@ abstract class ImportRepository {
     required String paymentMethodId,
     required DateTime dueDate,
   });
+
+  /// Importações confirmadas da fatura do cartão que vence em [dueDate], da
+  /// mais antiga para a mais nova, com as compras de cada uma e se a despesa
+  /// ou o empréstimo delas ainda vale: a base para conferir a fatura fechada
+  /// com a prévia ([InvoiceCheck.compare]).
+  Future<List<InvoiceCheckImport>> invoiceCheckImports({
+    required String paymentMethodId,
+    required DateTime dueDate,
+  });
+
+  /// Tira do app as cópias que a prévia lançou ([InvoiceCheckLine.id]):
+  /// exclui a despesa ou abate o valor do empréstimo (cancelando quando não
+  /// sobra nada) e marca a linha como substituída pela fatura fechada. Tudo
+  /// ou nada.
+  Future<void> resolveInvoiceDivergences(List<String> lineIds);
 
   /// Importações da casa, da mais recente para a mais antiga.
   Future<List<ImportBatch>> getHistory({int limit = 20});
