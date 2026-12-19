@@ -17,7 +17,7 @@ Uma despesa da casa registra o que foi gasto, quem pagou e como o valor se divid
 - **Pagar com mais de um meio**: uma nota paga em parte no VA e o resto no cartão, por exemplo. Cada parte segue a regra do próprio meio.
 - **Converter moeda estrangeira**: USD, EUR, GBP e outras.
 - **Vincular a Projeto / Viagem**: a despesa sai do Caixa da Casa e vai para o acerto do projeto.
-- **Comprovante**: anexar a foto da nota ou do comprovante é recurso Premium. Fica guardado durante o ciclo e 30 dias depois. Fotos grandes são reduzidas antes de subir (lado maior com 1.600 pixels, em JPEG), o que mantém valor, data e CNPJ legíveis; PDF vai como está. Arquivo de até 10 MB.
+- **Comprovante**: anexar a foto da nota ou do comprovante é recurso Premium. Fica guardado durante o ciclo e 30 dias depois. Fotos grandes são reduzidas antes de subir (lado maior com 1.600 pixels, em JPEG), o que mantém valor, data e CNPJ legíveis; PDF e WebP vão como estão. Arquivo de até 10 MB.
 - Meus padrões de lançamento (Ajustes › Conta e segurança): o gasto novo já abre com as suas escolhas. Vale só para você.
 
 ## Quem pagou
