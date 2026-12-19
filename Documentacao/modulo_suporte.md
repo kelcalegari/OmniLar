@@ -35,7 +35,7 @@ Pedido de 18/12/2026. Canal para o usuário falar com a administração do Omni 
 - `suggest`: tipo, título e chamados abertos parecidos do próprio usuário. Só roda se o consentimento de IA já foi dado, sem perguntar no meio da digitação.
 - `answer`: resposta automática a dúvida, só no primeiro contato, gravada como autor `ai` e sempre identificada. A base vem de [`ajuda/usuario/`](ajuda/README.md), gerada em `supabase/functions/support-ai/knowledge.ts` por `dart run scripts/gerar_base_ajuda.dart` (o teste `test/support_ai/support_knowledge_test.dart` confere a sincronia). Se a resposta depender dos dados da casa, a IA passa para a equipe.
 - `analyze`: só administração. Recebe a base de usuário e também a técnica ([`ajuda/tecnico/`](ajuda/README.md)): arquitetura, regras financeiras por dentro e como ler os registros.
-- Usa só a chave do app (`GEMINI_API_KEY`), nunca a chave pessoal do usuário. O modelo pode ser trocado em `AI_MODEL_SUPPORT`. Texto mascarado antes de sair (`maskSupportText`), prints não vão para a IA. Limite diário por pessoa em `support_ai_usage` (40 sugestões, 15 respostas, 200 análises).
+- Usa só a chave do app (`GEMINI_API_KEY`), nunca a chave pessoal do usuário. O modelo é o do painel /admin › Configurações › Modelo da IA (tabela `ai_settings`, migration 0131); `AI_MODEL_SUPPORT` ficou só como reserva quando o admin não escolheu nada. Texto mascarado antes de sair (`maskSupportText`), prints não vão para a IA. Limite diário por pessoa em `support_ai_usage` (40 sugestões, 15 respostas, 200 análises).
 - Testes: `deno test supabase/functions/support-ai/logic_test.ts`.
 
 ## Pendências

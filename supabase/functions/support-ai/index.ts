@@ -16,6 +16,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8';
 import { corsHeaders } from '../_shared/cors.ts';
 import { GeminiProvider } from '../_shared/ai_provider.ts';
+import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { HttpError } from '../_shared/auth.ts';
 import {
   aiMessageBody,
@@ -83,7 +84,12 @@ serve(async (req) => {
       throw new HttpError(429, 'A IA do suporte atingiu o limite de hoje. A equipe responde normalmente.');
     }
 
-    const provider = new GeminiProvider(undefined, Deno.env.get('AI_MODEL_SUPPORT') || undefined);
+    // Modelo escolhido no painel /admin (o segredo AI_MODEL_SUPPORT ficou só como reserva)
+    const provider = new GeminiProvider(
+      undefined,
+      await appModelFor('support', Deno.env.get('AI_MODEL_SUPPORT')),
+      { onModelFallback: fallbackRecorder('support') },
+    );
     let result: unknown;
 
     if (action === 'suggest') {

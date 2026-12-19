@@ -225,6 +225,7 @@ class AdminAuditEntry extends Equatable {
           '${reason == null || reason.isEmpty ? '' : ' ($reason)'}',
       'auto_approve_invite' => 'Aprovada ao entrar numa casa por convite',
       'update_settings' => 'Configurações de aprovação alteradas',
+      'update_ai_settings' => 'Modelo da IA: ${details['default_model'] ?? 'padrão do app'}',
       'grant_admin' => 'Passou a administrar o app',
       'revoke_admin' => 'Deixou de administrar o app',
       'set_plan' => 'Plano: ${AccountPlan.fromName(details['from'] as String?).label} → '

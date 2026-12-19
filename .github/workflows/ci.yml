@@ -66,7 +66,7 @@ jobs:
             supabase db push --password "$SUPABASE_DB_PASSWORD"
             echo "Migracoes aplicadas com sucesso no Supabase!"
             echo "Publicando Edge Functions no Supabase..."
-            supabase functions deploy capture-read nfce-read import-read assistant delete-account support-ai --project-ref "$PROJECT_REF"
+            supabase functions deploy capture-read nfce-read import-read assistant delete-account support-ai ai-models --project-ref "$PROJECT_REF"
             supabase functions deploy notify support-purge --no-verify-jwt --project-ref "$PROJECT_REF"
             echo "Edge Functions publicadas com sucesso!"
           else

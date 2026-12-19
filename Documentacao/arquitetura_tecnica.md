@@ -418,7 +418,7 @@ Os nomes e limites mudam com frequência. Confira sempre a página de modelos e 
 | Assistente (conversa e ferramentas) | Modelo **Flash**, com *function calling* |
 | Casos difíceis, com baixa confiança | Reenvio opcional a um modelo maior (Pro), apenas sob demanda |
 
-O nome do modelo fica em configuração (`AI_MODEL_VISION`, `AI_MODEL_CHAT`, `AI_MODEL_CLASSIFY`), não no código.
+O nome do modelo fica em configuração, não no código: com a chave do app vale a escolha do painel /admin (tabela `ai_settings`, migration 0131, Edge Function `ai-models`, que lê a lista atual do Google em `models.list` com cache de 12 h). Os segredos `AI_MODEL_*` ficaram só como reserva. Quando o modelo responde 404 (desativado), `GeminiProvider` troca uma vez por um modelo válido da lista (`_shared/ai_models.ts`: apelido `-latest` da mesma família, depois o estável mais novo) e registra a troca em `ai_settings.last_fallback`.
 
 ### 17.4. Recursos da Gemini API que ajudam
 - **Entrada multimodal:** imagem e PDF direto no prompt (nota, boleto, fatura), sem uma etapa de OCR separada na maioria dos casos.

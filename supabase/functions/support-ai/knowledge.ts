@@ -257,7 +257,7 @@ Botão + › Digitalizar com IA (Escanear Nota). O visor lê o QR Code da nota f
 
 ## Limites de uso
 - Leituras de IA com a chave do app (escâner, importação por PDF ou foto e Assistente) têm cota diária **por casa**: 10 por dia no Free e 100 no Premium. Passou do limite, a mensagem "Limite de leituras de hoje" aparece: lance à mão ou espere o dia seguinte.
-- **Chave própria (BYOK)**: em Ajustes › Aplicativo › Assistente IA › Chave de IA & Modelo, dá para cadastrar uma chave do Google AI Studio (gratuita em aistudio.google.com) e usar sem o limite do app. "Testar Conexão da Chave" confere. Remover a chave volta para a cota padrão.
+- **Chave própria (BYOK)**: em Ajustes › Aplicativo › Assistente IA › Chave de IA & Modelo, dá para cadastrar uma chave do Google AI Studio (gratuita em aistudio.google.com) e usar sem o limite do app. "Testar Conexão da Chave" confere. Remover a chave volta para a cota padrão. O modelo escolhido ali só vale com a chave própria: com a chave do app, quem decide o modelo é a administração do Omni Lar.
 - "A IA está ocupada" é temporário: tente de novo em instantes.
 
 # Viagens e projetos compartilhados
@@ -439,7 +439,7 @@ export const SUPPORT_TECH_KNOWLEDGE = `
 - **App**: Flutter (Android em APK e web em omnilar.web.app, instalável no iPhone como PWA). Estado com Bloc/Cubit, rotas com go_router, injeção com get_it. Código por feature em \`lib/features/*\` (admin, assistant, auth, calendar, capture, finance, home, notifications, p2p, projects, reconciliation, reports, routine, settings, settlement, shopping, support).
 - **Backend**: um projeto Supabase só (Postgres com RLS, Auth, Realtime, Storage e Edge Functions). Edge Functions: \`assistant\`, \`capture-read\` (foto/PDF por IA), \`nfce-read\` (consulta Sefaz), \`import-read\` (PDF/foto de fatura e sugestão de categoria), \`delete-account\`, \`notify\` (push FCM), \`support-ai\` e \`support-purge\`.
 - **Lido no app, sem servidor**: boleto (linha digitável e código de barras), OFX e CSV.
-- **IA**: Gemini, com a chave do app (cota por casa e por dia conforme o plano) ou a chave própria do usuário (BYOK, sem cota). Erros típicos: 429 (cota do dia), 503 (Gemini ocupado), modelo desativado pelo Google (404).
+- **IA**: Gemini, com a chave do app (cota por casa e por dia conforme o plano) ou a chave própria do usuário (BYOK, sem cota). Erros típicos: 429 (cota do dia), 503 (Gemini ocupado), modelo desativado pelo Google (404). Com a chave do app, o modelo é o escolhido no painel /admin › Configurações › Modelo da IA (padrão e, se quiser, um por uso), com a lista lida do Google. Se o modelo der 404, as funções trocam sozinhas por um parecido da lista atual e o painel mostra o aviso "O modelo X saiu do ar".
 - **Fechamento**: o cálculo roda no app (\`global_clearing_engine.dart\`) e o banco confere e grava tudo numa transação (\`confirm_cycle_settlement\`). Se os dados mudaram desde o cálculo (\`settlement_data_version\`), o banco recusa e pede revisão. Ciclo fechado recusa despesa paga, aporte e alteração de valor, data, situação, pagador ou forma de pagamento.
 - **Notificações**: o banco grava (\`enqueue_notification\`, gatilhos e \`pg_cron\`); a função \`notify\` só envia o push. Push ainda não foi confirmado chegando num aparelho real.
 - **Realtime**: tarefas, compras, despesas, moradores, aportes, empréstimos e parcelas, caixinhas, eventos, notificações e status da conta.
@@ -481,7 +481,7 @@ Os registros já chegam limpos: tokens, e-mails, CPF, cartão, telefone, boleto 
 - **Mensagem sobre plano ("No plano Free...")**: limite de casas, moradores ou projetos do plano, vindo do banco.
 - **"settlement_data_version" ou pedido de revisão no fechamento**: alguém lançou algo enquanto o fechamento estava aberto; recarregar e fechar de novo.
 - **Ciclo fechado**: tentativa de lançar, editar ou importar em ciclo fechado. Resolver reabrindo o ciclo ou lançando ajuste no ciclo atual.
-- **429 / "limite de leituras"**: cota diária de IA da casa. **503 / "ocupada"**: Gemini sobrecarregado, temporário.
+- **429 / "limite de leituras"**: cota diária de IA da casa. **503 / "ocupada"**: Gemini sobrecarregado, temporário. **404 do Gemini**: modelo desativado; a IA troca sozinha por outro e o aviso aparece em /admin › Configurações › Modelo da IA (escolher outro e salvar tira o aviso).
 - **Sefaz**: nota ainda não disponível, estado sem consulta automática (SC) ou Sefaz fora do ar; o app pede foto.
 - **SocketException / ClientException / timeout**: sem rede ou rede instável; a fila offline reenvia lançamentos simples.
 - **Build antigo no Android**: o APK não se atualiza sozinho. Se o build do chamado é antigo e o problema já foi corrigido, a resposta é instalar o APK novo.

@@ -34,12 +34,14 @@ import '../../features/finance/domain/services/receipt_attachment_service.dart';
 import '../../features/finance/presentation/cubit/finance_cubit.dart';
 import '../../features/finance/presentation/cubit/transactions_cubit.dart';
 import '../domain/value_objects/cycle_schedule.dart';
+import '../../features/admin/data/datasources/ai_model_settings_datasource.dart';
 import '../../features/admin/data/datasources/admin_datasource.dart';
 import '../../features/admin/data/datasources/dynamic_admin_datasource.dart';
 import '../../features/admin/data/datasources/mock_admin_datasource.dart';
 import '../../features/admin/data/datasources/supabase_admin_datasource.dart';
 import '../../features/admin/presentation/cubit/account_access_cubit.dart';
 import '../../features/admin/presentation/cubit/admin_cubit.dart';
+import '../../features/admin/presentation/cubit/ai_model_settings_cubit.dart';
 import '../../features/notifications/data/datasources/dynamic_notifications_datasource.dart';
 import '../../features/notifications/data/datasources/mock_notifications_datasource.dart';
 import '../../features/notifications/data/datasources/notifications_datasource.dart';
@@ -403,6 +405,20 @@ Future<void> initServiceLocator() async {
   });
   sl.registerLazySingleton<AccountAccessCubit>(() => AccountAccessCubit(sl(), sl<AuthRepository>()));
   sl.registerFactory<AdminCubit>(() => AdminCubit(sl()));
+  // Modelo da IA escolhido no painel (migration 0131, Edge Function ai-models)
+  sl.registerLazySingleton<AiModelSettingsDataSource>(() {
+    final client = SupabaseConfig.client;
+    final mock = MockAiModelSettingsDataSource();
+    if (client != null) {
+      return DynamicAiModelSettingsDataSource(
+        remote: SupabaseAiModelSettingsDataSource(client: client),
+        mock: mock,
+        isDemoMode: isDemoModeActive,
+      );
+    }
+    return mock;
+  });
+  sl.registerFactory<AiModelSettingsCubit>(() => AiModelSettingsCubit(sl()));
 
   // Ajuda e feedback: chamados de suporte (migration 0129) e IA do suporte
   sl.registerLazySingleton<SupportDataSource>(() {

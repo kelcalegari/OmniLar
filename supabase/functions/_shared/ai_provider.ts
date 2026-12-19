@@ -2,7 +2,18 @@
  * Provedor agnóstico de IA com implementação para o Google AI Studio (Gemini Flash).
  * A chave GEMINI_API_KEY reside nos segredos de ambiente da Edge Function,
  * com suporte nativo ao modelo BYOK (Bring Your Own Key) configurado pelo usuário.
+ *
+ * Se o modelo pedido foi desativado pelo Google (404), troca sozinho por um
+ * modelo válido da lista atual (ai_models.ts) e avisa quem criou o provedor.
  */
+
+import {
+  cachedGeminiModels,
+  isModelUnavailableError,
+  knownReplacement,
+  pickFallbackModel,
+  rememberReplacement,
+} from './ai_models.ts';
 
 /**
  * Modelo usado quando nem o app nem os segredos (AI_MODEL_*) escolhem um.
@@ -128,15 +139,30 @@ export interface AiProvider {
   }): Promise<StructuredAiResponse<T>>;
 }
 
+/** Troca automática de modelo: o pedido era [from] e foi atendido por [to]. */
+export type ModelFallbackListener = (from: string, to: string) => void | Promise<void>;
+
+export interface GeminiProviderOptions {
+  onModelFallback?: ModelFallbackListener;
+}
+
 export class GeminiProvider implements AiProvider {
   private readonly apiKey: string;
-  private readonly model: string;
+  private model: string;
+  private readonly onModelFallback?: ModelFallbackListener;
+  /** Modelo pedido originalmente (antes de qualquer troca automática). */
+  readonly requestedModel: string;
 
-  constructor(userApiKey?: string, userModel?: string) {
+  constructor(userApiKey?: string, userModel?: string, options: GeminiProviderOptions = {}) {
     // 1. Prioridade: Chave e modelo customizados pelo usuário (BYOK - Bring Your Own Key)
     // 2. Fallback: Chave e modelo padrão do sistema configurados nos segredos do Supabase
     this.apiKey = userApiKey?.trim() || Deno.env.get('GEMINI_API_KEY') || '';
     this.model = userModel?.trim() || Deno.env.get('AI_MODEL_CHAT') || Deno.env.get('AI_MODEL_VISION') || DEFAULT_GEMINI_MODEL;
+    this.requestedModel = this.model;
+    this.onModelFallback = options.onModelFallback;
+    // Já se sabe nesta instância que o modelo saiu do ar: vai direto no substituto
+    const replacement = knownReplacement(this.model);
+    if (replacement) this.model = replacement;
 
     if (!this.apiKey) {
       throw new Error(
@@ -159,8 +185,6 @@ export class GeminiProvider implements AiProvider {
     imageBase64?: string,
     mimeType = 'image/jpeg',
   ): Promise<StructuredAiResponse<T>> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
-
     const parts: any[] = [{ text: prompt }];
 
     if (imageBase64) {
@@ -185,7 +209,7 @@ export class GeminiProvider implements AiProvider {
       },
     };
 
-    return this._executePost<T>(url, payload);
+    return this._executePost<T>(payload);
   }
 
   async generateChatJson<T>(params: {
@@ -193,8 +217,6 @@ export class GeminiProvider implements AiProvider {
     contents: ChatMessagePart[];
     temperature?: number;
   }): Promise<StructuredAiResponse<T>> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
-
     const payload: any = {
       contents: params.contents.map((c) => ({
         role: c.role,
@@ -212,15 +234,45 @@ export class GeminiProvider implements AiProvider {
       };
     }
 
-    return this._executePost<T>(url, payload);
+    return this._executePost<T>(payload);
   }
 
-  private async _executePost<T>(url: string, payload: any): Promise<StructuredAiResponse<T>> {
+  private get _url(): string {
+    return `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
+  }
+
+  /**
+   * Procura um substituto para o modelo atual na lista do Google. Devolve
+   * falso quando não há (a lista falhou ou não tem outro modelo usável).
+   */
+  private async _switchToFallback(): Promise<boolean> {
+    const failed = this.model;
+    let next: string | null = null;
+    try {
+      next = pickFallbackModel(await cachedGeminiModels(this.apiKey), failed, [this.requestedModel]);
+    } catch (e) {
+      console.error('Falha ao listar modelos para o substituto:', (e as Error)?.message ?? e);
+    }
+    if (!next) return false;
+    console.warn(`Modelo ${failed} indisponível no Gemini; usando ${next}.`);
+    rememberReplacement(this.requestedModel, next);
+    this.model = next;
+    try {
+      await this.onModelFallback?.(this.requestedModel, next);
+    } catch (_) {
+      // Avisar é melhor esforço: a resposta ao usuário vem primeiro
+    }
+    return true;
+  }
+
+  private async _executePost<T>(payload: any): Promise<StructuredAiResponse<T>> {
     const body = JSON.stringify(payload);
     let response: Response | undefined;
+    let switchedModel = false;
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       const isLast = attempt === MAX_ATTEMPTS - 1;
+      const url = this._url;
       try {
         response = await fetch(url, {
           method: 'POST',
@@ -263,6 +315,15 @@ export class GeminiProvider implements AiProvider {
             ? 'O limite de requisições por minuto da sua chave pessoal do Google AI Studio foi atingido. Aguarde um instante.'
             : 'A leitura por IA está com muitos pedidos neste minuto. Aguarde um instante.');
         throw new GeminiQuotaExhaustedError(msg, this.usingCustomKey, response.status, scope, retryAfterS);
+      }
+
+      // Modelo desativado ou inexistente: troca uma vez por um válido e tenta de novo
+      if (!switchedModel && isModelUnavailableError(response.status, errorBody)) {
+        switchedModel = true;
+        if (await this._switchToFallback()) {
+          attempt--;
+          continue;
+        }
       }
 
       if (TRANSIENT_STATUS.has(response.status)) {
