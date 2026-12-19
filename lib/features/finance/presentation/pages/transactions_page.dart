@@ -28,6 +28,8 @@ import '../widgets/reconcile_cash_modal.dart';
 import '../widgets/transaction_tile.dart';
 import 'add_contribution_page.dart';
 import 'add_expense_page.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class TransactionsPage extends StatefulWidget {
   final FinancialCycle? initialCycle;
@@ -283,6 +285,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                       ],
                     ),
               actions: [
+                const HelpTip.appBar(HelpTopics.transactions),
                 IconButton(
                   tooltip: _isSearching ? 'Fechar busca' : 'Buscar',
                   icon: Icon(_isSearching ? Icons.close : Icons.search_rounded),

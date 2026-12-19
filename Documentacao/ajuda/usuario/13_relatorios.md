@@ -1,6 +1,6 @@
 # Relatórios
 
-Aba **Relatórios**, com setas para trocar de ciclo.
+Aba **Relatórios**: mostra como o ciclo está indo e o que ainda vem pela frente, com setas para trocar de ciclo.
 
 - **Prévia do fechamento**: como o fechamento ficaria se o ciclo fechasse hoje, incluindo faturas e contas em aberto pela escolha padrão do fechamento.
 - **Calendário de pagamentos**: o que vence até o fim do ciclo (contas, faturas e parcelas de empréstimo).

@@ -43,6 +43,8 @@ import '../../domain/services/statement_extras.dart';
 import '../../domain/services/statement_matcher.dart';
 import '../../domain/services/statement_parser.dart';
 import '../../domain/services/statement_text.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 /// Importa a fatura de um cartão ou o extrato de uma conta: o usuário escolhe
 /// a origem e o arquivo, revisa o que já estava lançado e para onde vai cada
@@ -1379,6 +1381,7 @@ class _ImportPageState extends State<ImportPage> {
           'Importar fatura ou extrato',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
+        actions: const [HelpTip.appBar(HelpTopics.importStatement)],
       ),
       body: BlocBuilder<FinanceCubit, FinanceState>(
         builder: (context, state) {

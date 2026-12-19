@@ -24,6 +24,8 @@ import '../../domain/entities/project_settlement_summary.dart';
 import '../../domain/entities/shared_project.dart';
 import '../cubit/projects_cubit.dart';
 import '../cubit/projects_state.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class ProjectsHubPage extends StatefulWidget {
   const ProjectsHubPage({super.key});
@@ -102,6 +104,7 @@ class _ProjectsHubPageState extends State<ProjectsHubPage> {
           ],
         ),
         actions: [
+          const HelpTip.appBar(HelpTopics.projects),
           IconButton(
             icon: const Icon(Icons.add_rounded),
             tooltip: 'Novo Projeto / Viagem',

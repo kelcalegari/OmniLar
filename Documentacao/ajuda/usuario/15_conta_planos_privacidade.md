@@ -7,7 +7,7 @@
 - Ajustes › Conta e segurança: trocar e-mail de acesso e senha (para trocar a senha é preciso a atual; esqueceu, saia e use "Esqueci minha senha"), meus padrões de lançamento, lembretes, baixar meus dados e excluir a conta.
 
 ## Planos Free e Premium
-O plano aparece no fim da tela de Ajustes ("Seu plano"). Na casa vale o plano de quem é o dono dela.
+O plano define os limites da conta: leituras de IA por dia, quantas casas, moradores e projetos e se dá para anexar comprovante. Aparece no fim da tela de Ajustes ("Seu plano"). Na casa vale o plano de quem é o dono dela.
 
 | Recurso | Free | Premium |
 |---|---|---|

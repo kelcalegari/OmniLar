@@ -221,6 +221,7 @@ extension _SettingsGroupViews on _SettingsPageState {
       _panel(
         context,
         title: 'Membros da Casa e Convites',
+        help: HelpTopics.members,
         children: [
           _HouseMembersBlock(
             houseId: house?.id ?? '',
@@ -302,6 +303,7 @@ extension _SettingsGroupViews on _SettingsPageState {
       _panel(
         context,
         title: 'Modelos de Rateio',
+        help: HelpTopics.splitModels,
         children: [
           _KeptEditor(
             key: ValueKey(editorVersion),
@@ -321,6 +323,7 @@ extension _SettingsGroupViews on _SettingsPageState {
       _panel(
         context,
         title: 'Categorias de Gastos',
+        help: HelpTopics.categories,
         actionLabel: 'Nova categoria',
         onAction: () => _showCategoryFormDialog(context, financeCubit, members),
         children: [
@@ -447,6 +450,7 @@ extension _SettingsGroupViews on _SettingsPageState {
       _panel(
         context,
         title: 'Cartões e Formas de Pagamento',
+        help: HelpTopics.paymentMethods,
         actionLabel: 'Cadastrar Cartão ou VR',
         onAction: () => _showAddPaymentMethodDialog(context, financeCubit, members),
         children: [
@@ -476,6 +480,7 @@ extension _SettingsGroupViews on _SettingsPageState {
       _panel(
         context,
         title: 'Assinaturas & Contas Fixas',
+        help: HelpTopics.recurring,
         children: [_recurringExpensesEditor(context)],
       ),
     ];
@@ -746,6 +751,7 @@ extension _SettingsGroupViews on _SettingsPageState {
     required String title,
     String? actionLabel,
     VoidCallback? onAction,
+    HelpTopic? help,
     required List<Widget> children,
   }) {
     return Container(
@@ -763,9 +769,16 @@ extension _SettingsGroupViews on _SettingsPageState {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        title,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          if (help != null) HelpTip(help),
+                        ],
                       ),
                     ),
                     if (actionLabel != null)
@@ -876,9 +889,16 @@ class _CycleDayBlockState extends State<_CycleDayBlock> {
                 child: Row(
                   children: [
                     const Expanded(
-                      child: Text(
-                        'Ciclo Financeiro',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Ciclo Financeiro',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          HelpTip(HelpTopics.cycle),
+                        ],
                       ),
                     ),
                     if (widget.canChange)
@@ -1145,9 +1165,16 @@ class _HousePixKeyBlockState extends State<_HousePixKeyBlock> {
                 child: Row(
                   children: [
                     const Expanded(
-                      child: Text(
-                        'Chave Pix da Casa',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Chave Pix da Casa',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          HelpTip(HelpTopics.pixKey),
+                        ],
                       ),
                     ),
                     TextButton(
@@ -3618,9 +3645,16 @@ class _FolegoParamsBlockState extends State<_FolegoParamsBlock> {
                 child: Row(
                   children: [
                     const Expanded(
-                      child: Text(
-                        'Fôlego e Ciclo',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Fôlego e Ciclo',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          HelpTip(HelpTopics.folegoParams),
+                        ],
                       ),
                     ),
                     if (isAdmin)
@@ -4279,9 +4313,16 @@ class _InitialBalanceBlockState extends State<_InitialBalanceBlock> {
                 child: Row(
                   children: [
                     const Expanded(
-                      child: Text(
-                        'Saldo inicial da casa',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Saldo inicial da casa',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          HelpTip(HelpTopics.initialBalance),
+                        ],
                       ),
                     ),
                     if (actionLabel != null)

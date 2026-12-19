@@ -29,6 +29,7 @@ Os arquivos de `usuario/` também aparecem para o usuário, do jeito que estão,
 - Escreva o que o app faz hoje. Ideia, plano ou coisa ainda não publicada não entra.
 - Sem dados pessoais, nomes de moradores reais, chaves ou endereços internos.
 - Use só o Markdown que a Central mostra: `##` e `###`, listas com `- ` (um nível de recuo) ou `1. `, tabelas, `**negrito**` e `código`. Links e imagens não aparecem.
+- **Ajuda contextual (ícone ? nas telas):** mostra a abertura do tema ou de uma seção `##`: o primeiro parágrafo ou, se a seção começar direto por uma lista, o primeiro item. Por isso, comece a seção com uma ou duas frases que digam o que aquela parte faz. Os pontos ligados a cada tema e seção ficam em `lib/features/support/domain/entities/help_topic.dart`; renomear uma seção usada lá quebra `test/features/support/help_tip_test.dart`.
 - Pergunta frequente é uma linha `**Pergunta?**` seguida da resposta nas linhas de baixo. A Central mostra essas perguntas em destaque.
 - Cada arquivo começa com um título `# ` e fica abaixo de uns 6 KB. A base inteira (`usuario/` + `tecnico/`) tem que ficar abaixo de 120 KB, conferido no teste.
 - Um tema novo que deva ser sempre coberto entra também na lista `requiredTopics` de `scripts/gerar_base_ajuda.dart`.

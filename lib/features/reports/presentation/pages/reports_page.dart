@@ -29,6 +29,8 @@ import '../../domain/services/cycle_report_pdf.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../domain/entities/cycle_insights.dart';
 import '../../../finance/presentation/widgets/house_inflows_card.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key});
@@ -111,6 +113,7 @@ class _ReportsPageContent extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
+          const HelpTip.appBar(HelpTopics.reports),
           PopupMenuButton<String>(
             icon: const Icon(Icons.file_download_outlined),
             tooltip: 'Exportar relatório do ciclo',

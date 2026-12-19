@@ -46,6 +46,8 @@ import '../../../finance/domain/entities/house_expense_item.dart';
 import '../../../finance/domain/entities/payment_method.dart';
 import '../../../finance/domain/entities/split_rule.dart';
 import '../../../../core/widgets/save_feedback.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class SmartScannerPage extends StatefulWidget {
   final void Function(CaptureProposal proposal)? onProposalReady;
@@ -2078,6 +2080,7 @@ class _SmartScannerPageState extends State<SmartScannerPage>
                     'Captura Inteligente',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
+                  HelpTip(HelpTopics.scanner),
                 ],
               ),
               IconButton(

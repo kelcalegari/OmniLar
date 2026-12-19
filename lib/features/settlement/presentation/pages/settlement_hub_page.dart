@@ -32,6 +32,8 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../finance/presentation/cubit/finance_cubit.dart';
 import '../../../p2p/domain/entities/p2p_loan.dart';
 import '../../../p2p/presentation/cubit/p2p_cubit.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 class SettlementHubPage extends StatelessWidget {
   final FinancialCycle? initialCycle;
@@ -223,6 +225,7 @@ class _SettlementHubContent extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
+          const HelpTip.appBar(HelpTopics.settlement),
           const PrivacyToggleButton(),
           IconButton(
             icon: const Icon(Icons.help_outline_rounded),

@@ -23,6 +23,8 @@ import '../widgets/mini_calendar_card.dart';
 import '../widgets/month_calendar_view.dart';
 import '../widgets/week_calendar_view.dart';
 import '../../../../core/widgets/save_feedback.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 enum CalendarViewMode {
   day,
@@ -278,6 +280,7 @@ class _CalendarPageState extends State<CalendarPage> {
           appBar: AppBar(
             title: const Text('Agenda do Lar', style: TextStyle(fontWeight: FontWeight.bold)),
             actions: [
+              const HelpTip.appBar(HelpTopics.calendar),
               BlocBuilder<AuthCubit, AuthState>(
                 builder: (context, authState) {
                   final isDemo = sl<AuthRepository>().isDemoMode;

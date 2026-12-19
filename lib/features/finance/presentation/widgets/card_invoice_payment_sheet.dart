@@ -14,6 +14,8 @@ import '../../domain/entities/payment_method.dart';
 import '../../domain/entities/third_party_receipt.dart';
 import '../../domain/repositories/finance_repository.dart';
 import '../cubit/finance_cubit.dart';
+import '../../../support/domain/entities/help_topic.dart';
+import '../../../support/presentation/widgets/help_tip.dart';
 
 /// Registra (ou desfaz) o dia em que a fatura de um cartão foi paga. As compras
 /// daquela fatura contam no ciclo desse dia, e não no do vencimento.
@@ -275,9 +277,16 @@ class _CardInvoicePaymentSheetState extends State<CardInvoicePaymentSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Pagamento da fatura • ${widget.card.name}',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Pagamento da fatura • ${widget.card.name}',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const HelpTip(HelpTopics.invoicePayment),
+                    ],
                   ),
                   const SizedBox(height: 6),
                   const Text(

@@ -3,6 +3,7 @@
 ## Central de ajuda
 - Ajustes › **Central de ajuda** (também no topo de Ajuda e feedback e na busca dos Ajustes). Na web, o endereço omnilar.web.app/ajuda abre sem login.
 - Mostra todos os temas desta ajuda, as perguntas frequentes e uma busca que ignora acentos. Toque num tema para ler inteiro.
+- **Ícone ? nas telas**: as telas e blocos principais (Fôlego, Fechamento, Importar fatura, Empréstimos, Caixinhas, Projetos, Relatórios, rateio, cartões, plano e outros) têm um ícone **?** discreto. Ele mostra em poucas linhas o que aquela parte faz e tem o atalho para o tema completo aqui na Central.
 - **Pergunte à IA**: escreva a dúvida e a IA responde na hora usando só esses temas. Embaixo da resposta aparece "Com base em:" com os temas usados; toque para abrir. Perguntar pede login e a permissão de IA.
 - Se a IA não tiver certeza, ou se a resposta depender dos dados da sua casa, aparece **Perguntar à equipe**: abre um chamado de dúvida com a sua pergunta já escrita. Esse chamado vai direto para a equipe, sem outra resposta automática.
 - A pergunta não abre chamado sozinha e não fica guardada. Limite: 30 perguntas por dia por pessoa. Na demonstração a pergunta não vai para a IA.

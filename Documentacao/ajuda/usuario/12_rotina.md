@@ -1,6 +1,6 @@
 # Agenda, tarefas e lista de compras
 
-Tudo é compartilhado com a casa e atualizado na hora para todos.
+Agenda de eventos, tarefas com responsável e listas de compras coletivas. Tudo é compartilhado com a casa e atualizado na hora para todos.
 
 ## Agenda
 - Aba **Agenda**: eventos da casa com data, hora, local, participantes e respostas (vou / não vou).
