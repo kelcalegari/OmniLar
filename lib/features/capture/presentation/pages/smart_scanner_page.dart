@@ -3560,11 +3560,17 @@ class _AiRetryDialogState extends State<_AiRetryDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isDaily = widget.error.scope == CaptureAiScope.day;
+    final isOff = widget.error.scope == CaptureAiScope.off;
+    // IA desligada no painel se comporta como o limite do dia: esperar não adianta
+    final isDaily = widget.error.scope == CaptureAiScope.day || isOff;
     final counting = widget.autoRetry && _secondsLeft > 0;
     return AlertDialog(
       title: Text(
-        isDaily ? 'Limite de leituras de hoje' : 'A leitura por IA está ocupada',
+        isOff
+            ? 'Leitura por IA pausada'
+            : isDaily
+            ? 'Limite de leituras de hoje'
+            : 'A leitura por IA está ocupada',
       ),
       content: Text(
         isDaily

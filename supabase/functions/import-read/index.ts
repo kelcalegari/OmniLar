@@ -1,9 +1,10 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { corsHeaders } from '../_shared/cors.ts';
-import { GeminiProvider } from '../_shared/ai_provider.ts';
+import { GeminiProvider, type StructuredAiResponse } from '../_shared/ai_provider.ts';
 import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { maskSensitiveData } from '../_shared/mask.ts';
 import { checkAiDailyQuota, recordAiUsage } from '../_shared/usage.ts';
+import { AiDisabledError, aiDisabledBody, requireAiAllowed } from '../_shared/ai_gate.ts';
 import { HttpError, requireHouseMember } from '../_shared/auth.ts';
 
 // ~7,5 MB de arquivo em base64
@@ -182,14 +183,18 @@ serve(async (req) => {
     const effectiveModel = userModel || req.headers.get('x-user-gemini-model') || undefined;
     const hasCustomKey = Boolean(effectiveApiKey && effectiveApiKey.trim().length > 0);
 
+    // Interruptor e teto de gasto do painel (migration 0134)
+    await requireAiAllowed('import', hasCustomKey);
+
     // Cota diária da casa (só quando usa a chave do sistema)
     const quotaCheck = await checkAiDailyQuota(supabaseClient, houseId, userId, hasCustomKey);
     if (!quotaCheck.allowed) {
-      await recordAiUsage(supabaseClient, {
+      await recordAiUsage({
         houseId,
         memberId: userId,
         feature: 'import',
         model: effectiveModel || 'system-quota',
+        ownKey: hasCustomKey,
         status: 'rate_limited',
       });
       return json(
@@ -208,14 +213,14 @@ serve(async (req) => {
     const provider = hasCustomKey
       ? new GeminiProvider(effectiveApiKey, effectiveModel)
       : new GeminiProvider(undefined, await appModelFor('import'), { onModelFallback: fallbackRecorder('import') });
-    const recordSuccess = (tokens?: number) =>
-      recordAiUsage(supabaseClient, {
+    const recordSuccess = (response: StructuredAiResponse<unknown>) =>
+      recordAiUsage({
         houseId,
         memberId: userId,
         feature: 'import',
-        model: provider.effectiveModel,
-        tokensIn: 0,
-        tokensOut: tokens || 0,
+        model: response.model ?? provider.effectiveModel,
+        usage: response.usage,
+        ownKey: hasCustomKey,
         status: 'success',
       });
 
@@ -233,7 +238,7 @@ serve(async (req) => {
         fileBase64,
         typeof mimeType === 'string' && mimeType ? mimeType : 'application/pdf',
       );
-      await recordSuccess(response.tokensUsed);
+      await recordSuccess(response);
 
       const reading = sanitizeReading(response.data);
       if (reading.lines.length === 0) {
@@ -265,7 +270,7 @@ serve(async (req) => {
     const response = await provider.generateStructuredJson<unknown>(
       `${CLASSIFY_PROMPT}\n\nCATEGORIAS DA CASA:\n${JSON.stringify(categories)}\n\nLANÇAMENTOS:\n${JSON.stringify(sentLines)}`,
     );
-    await recordSuccess(response.tokensUsed);
+    await recordSuccess(response);
 
     const items = sanitizeClassification(
       response.data,
@@ -274,6 +279,7 @@ serve(async (req) => {
     );
     return json({ success: true, items });
   } catch (error: any) {
+    if (error instanceof AiDisabledError) return json(aiDisabledBody(error), error.status);
     if (error instanceof HttpError) {
       return json({ success: false, error: error.message }, error.status);
     }

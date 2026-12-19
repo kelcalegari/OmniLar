@@ -19,3 +19,10 @@ Botão + › Digitalizar com IA (Escanear Nota). O visor lê o QR Code da nota f
 - Leituras de IA com a chave do app (escâner, importação por PDF ou foto e Assistente) têm cota diária **por casa**: 10 por dia no Free e 100 no Premium. Passou do limite, a mensagem "Limite de leituras de hoje" aparece: lance à mão ou espere o dia seguinte.
 - **Chave própria (BYOK)**: em Ajustes › Aplicativo › Assistente IA › Chave de IA & Modelo, dá para cadastrar uma chave do Google AI Studio (gratuita em aistudio.google.com) e usar sem o limite do app. "Testar Conexão da Chave" confere. Remover a chave volta para a cota padrão. O modelo escolhido ali só vale com a chave própria: com a chave do app, quem decide o modelo é a administração do Omni Lar.
 - "A IA está ocupada" é temporário: tente de novo em instantes.
+
+## Quando a IA está pausada
+A administração do Omni Lar pode pausar a IA, no geral ou só um recurso, e ela também para sozinha se o limite de gasto do app for atingido (volta no dia ou no mês seguinte). Nada se perde e cada tela mostra o caminho sem IA:
+- **Escanear foto ou PDF**: aparece "Leitura por IA pausada" e a foto fica guardada para **Preencher à mão**. QR Code da nota e código de barras do boleto continuam funcionando, porque não usam IA (só a nota que a Sefaz não entrega depende dela).
+- **Importar fatura ou extrato**: PDF e foto ficam indisponíveis; **OFX e CSV continuam**.
+- **Assistente**: responde só com o entendimento do próprio app (perguntas e comandos básicos) e avisa que a IA está pausada.
+- **Com chave própria (BYOK)**: escâner, importação, NFC-e e Assistente seguem funcionando, a menos que a administração tenha bloqueado também a chave própria. No limite de gasto, a chave própria sempre funciona.
