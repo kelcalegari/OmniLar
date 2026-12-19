@@ -26,6 +26,17 @@ class _AnsweringDataSource extends MockSupportDataSource {
   );
 }
 
+/// Conta quantas vezes a pergunta foi para a IA.
+class _CountingDataSource extends _AnsweringDataSource {
+  int calls = 0;
+
+  @override
+  Future<HelpAnswer> ask(String question) {
+    calls++;
+    return super.ask(question);
+  }
+}
+
 /// Servidor dizendo que a IA está desligada no painel.
 class _PausedAi extends AiAvailabilityService {
   _PausedAi() : super(getClient: () => null, isDemoMode: () => false);
@@ -66,6 +77,37 @@ void main() {
       expect(hits.first.snippet, 'Por que fica negativo');
       expect(HelpSearch.search(articles, 'como o que'), isEmpty);
     });
+
+    group('resposta sem IA', () {
+      final articles = [
+        HelpArticle.parse(
+          '18_faq',
+          '# Perguntas frequentes\n\n**Por que o meu Fôlego está negativo?**\nPorque as despesas passaram do Caixa.',
+        ),
+        HelpArticle.parse('05_folego', md),
+        HelpArticle.parse('09_cartoes', '# Cartões e faturas\n\n## Importar fatura\nEnvie o PDF da fatura do cartão.'),
+        HelpArticle.parse('01_geral', '# Visão geral\n\nVocê pode importar quase tudo, até uma fatura antiga.'),
+      ];
+
+      test('pergunta frequente parecida responde direto, com o tema dela na frente', () {
+        final local = HelpSearch.answerLocally(articles, 'Como funciona o fôlego negativo?');
+        expect(local.faq?.question, 'Por que o meu Fôlego está negativo?');
+        expect(local.articles.map((a) => a.id), ['18_faq', '05_folego']);
+      });
+
+      test('temas com todas as palavras e uma delas no título ou seção', () {
+        final local = HelpSearch.answerLocally(articles, 'como importar fatura');
+        expect(local.faq, isNull);
+        // 01_geral tem as palavras, mas só no meio do texto
+        expect(local.articles.map((a) => a.id), ['09_cartoes']);
+      });
+
+      test('pergunta vaga, de uma palavra ou sem tema que cubra tudo, fica para a IA', () {
+        expect(HelpSearch.answerLocally(articles, 'fatura').isEmpty, isTrue);
+        expect(HelpSearch.answerLocally(articles, 'como funciona isso').isEmpty, isTrue);
+        expect(HelpSearch.answerLocally(articles, 'estornei e sumiu o fôlego').isEmpty, isTrue);
+      });
+    });
   });
 
   group('base real (Documentacao/ajuda/usuario)', () {
@@ -101,6 +143,24 @@ void main() {
       await cubit.ask('Registrei um pagamento errado');
       expect(cubit.state.askStatus, HelpAskStatus.answered);
       expect(cubit.state.citedArticles.map((a) => a.id), ['07_emprestimos']);
+    });
+
+    test('pergunta que os temas respondem não chama a IA', () async {
+      final ds = _CountingDataSource();
+      useDataSource(ds);
+      final cubit = HelpCenterCubit(HelpArticlesRepository(), sl());
+      await cubit.load();
+      await cubit.ask('Por que meu fôlego está negativo?');
+      expect(cubit.state.askStatus, HelpAskStatus.local);
+      expect(cubit.state.localAnswer?.faq, isNotNull);
+      expect(cubit.state.relatedArticles, isNotEmpty);
+      expect(ds.calls, 0);
+
+      // "Não resolveu? Perguntar à IA"
+      await cubit.ask('Por que meu fôlego está negativo?', skipLocal: true);
+      expect(cubit.state.askStatus, HelpAskStatus.answered);
+      expect(cubit.state.localAnswer, isNull);
+      expect(ds.calls, 1);
     });
 
     test('IA desligada no painel troca o Pergunte à IA pela equipe', () async {
@@ -156,6 +216,29 @@ void main() {
       expect(find.text('Resposta automática'), findsOneWidget);
       expect(find.text('Com base em:'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Perguntar à equipe'), findsOneWidget);
+    });
+
+    testWidgets('resposta dos temas oferece perguntar à IA em seguida', (tester) async {
+      final ds = _CountingDataSource();
+      useDataSource(ds);
+      await pump(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Ex.: Como corrijo um pagamento de empréstimo lançado errado?'),
+        'Por que meu fôlego está negativo?',
+      );
+      await tester.tap(find.byTooltip('Perguntar'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('help_local_answer')), findsOneWidget);
+      expect(find.text('Temas que podem ajudar:'), findsOneWidget);
+      expect(ds.calls, 0);
+
+      await tester.ensureVisible(find.byKey(const Key('help_local_ask_ai')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('help_local_ask_ai')));
+      await tester.pumpAndSettle();
+      expect(ds.calls, 1);
+      expect(find.byKey(const Key('help_local_answer')), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('abre um tema inteiro', (tester) async {

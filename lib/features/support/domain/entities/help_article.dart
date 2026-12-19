@@ -121,10 +121,43 @@ class HelpSearchHit extends Equatable {
   final String snippet;
   final int score;
 
-  const HelpSearchHit({required this.article, required this.snippet, required this.score});
+  /// Quantas palavras da busca o tema tem (de [totalTerms]).
+  final int matchedTerms;
+  final int totalTerms;
+
+  /// Alguma palavra da busca está no título ou num título de seção.
+  final bool inHeading;
+
+  const HelpSearchHit({
+    required this.article,
+    required this.snippet,
+    required this.score,
+    this.matchedTerms = 0,
+    this.totalTerms = 0,
+    this.inHeading = false,
+  });
+
+  /// O tema tem todas as palavras que valem da busca.
+  bool get matchesAll => totalTerms > 0 && matchedTerms == totalTerms;
 
   @override
-  List<Object?> get props => [article, snippet, score];
+  List<Object?> get props => [article, snippet, score, matchedTerms, totalTerms, inHeading];
+}
+
+/// O que a Central achou sozinha, sem IA, para uma pergunta.
+class HelpLocalAnswer extends Equatable {
+  /// Pergunta frequente que responde a pergunta, quando há uma bem parecida.
+  final HelpFaq? faq;
+
+  /// Temas que têm todas as palavras da pergunta (até 3).
+  final List<HelpArticle> articles;
+
+  const HelpLocalAnswer({this.faq, this.articles = const []});
+
+  bool get isEmpty => faq == null && articles.isEmpty;
+
+  @override
+  List<Object?> get props => [faq, articles];
 }
 
 /// Busca local nos temas: sem rede, sem IA, ignora acentos e maiúsculas.
@@ -215,6 +248,28 @@ class HelpSearch {
     'estou',
   };
 
+  /// Palavras de pergunta que não dizem o assunto ("como funciona", "por que
+  /// acontece"). Só a resposta sem IA as ignora; a busca normal não.
+  static const _vagueWords = {
+    'funciona',
+    'acontece',
+    'aconteceu',
+    'porque',
+    'pq',
+    'fica',
+    'ficou',
+    'ta',
+    'sei',
+    'saber',
+    'quero',
+    'preciso',
+    'ajuda',
+    'vai',
+    'devo',
+    'deu',
+    'certo',
+  };
+
   /// Minúsculas e sem acento.
   static String normalize(String text) {
     final lower = text.toLowerCase();
@@ -243,10 +298,12 @@ class HelpSearch {
       final normalizedLines = lines.map(normalize).toList();
       var score = 0;
       var matched = 0;
+      var inHeading = false;
       for (final w in words) {
         var wordScore = 0;
         if (title.contains(w)) wordScore += 8;
         if (sections.contains(w)) wordScore += 4;
+        if (wordScore > 0) inHeading = true;
         for (final l in normalizedLines) {
           if (l.contains(w)) wordScore += 1;
         }
@@ -256,10 +313,61 @@ class HelpSearch {
       if (matched == 0) continue;
       // Quem tem todas as palavras vem antes de quem tem só algumas
       score += matched * 10;
-      hits.add(HelpSearchHit(article: article, snippet: _snippet(lines, normalizedLines, words), score: score));
+      hits.add(
+        HelpSearchHit(
+          article: article,
+          snippet: _snippet(lines, normalizedLines, words),
+          score: score,
+          matchedTerms: matched,
+          totalTerms: words.length,
+          inHeading: inHeading,
+        ),
+      );
     }
     hits.sort((a, b) => b.score != a.score ? b.score.compareTo(a.score) : a.article.id.compareTo(b.article.id));
     return hits.take(limit).toList();
+  }
+
+  /// Resposta sem IA para uma pergunta: a pergunta frequente mais parecida
+  /// (quando cobre quase toda a pergunta) e os temas que têm todas as
+  /// palavras dela. Vazia quando não há nada seguro: aí a IA é chamada.
+  ///
+  /// Pergunta de uma palavra só não conta: é vaga demais para dispensar a IA.
+  static HelpLocalAnswer answerLocally(List<HelpArticle> articles, String question) {
+    final words = terms(question).where((t) => !_vagueWords.contains(t)).toList();
+    if (words.length < 2) return const HelpLocalAnswer();
+
+    HelpFaq? bestFaq;
+    var bestFaqScore = 0.0;
+    for (final faq in [for (final a in articles) ...a.faqs]) {
+      final faqWords = terms(faq.question).toSet();
+      if (faqWords.isEmpty) continue;
+      final common = words.where(faqWords.contains).length;
+      if (common < 2) continue;
+      // Parecida dos dois lados: a pergunta cabe na frequente e vice-versa
+      final coverage = common / words.length;
+      final precision = common / faqWords.length;
+      if (coverage < 0.75 || precision < 0.6) continue;
+      final score = coverage + precision;
+      if (score > bestFaqScore) {
+        bestFaq = faq;
+        bestFaqScore = score;
+      }
+    }
+
+    final strong = [
+      for (final hit in search(articles, words.join(' '), limit: 10))
+        if (hit.matchesAll && hit.inHeading) hit.article,
+    ].take(3).toList();
+
+    // Com a pergunta frequente, o tema dela vem primeiro
+    if (bestFaq != null) {
+      final faqArticle = articles.where((a) => a.id == bestFaq!.articleId).take(1);
+      strong
+        ..removeWhere((a) => a.id == bestFaq!.articleId)
+        ..insertAll(0, faqArticle);
+    }
+    return HelpLocalAnswer(faq: bestFaq, articles: strong.take(3).toList());
   }
 
   /// Linha com mais palavras da busca, sem a marcação do Markdown.

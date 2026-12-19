@@ -80,7 +80,7 @@ Uma despesa da casa registra o que foi gasto, quem pagou e como o valor se divid
 - **Pagar com mais de um meio**: uma nota paga em parte no VA e o resto no cartão, por exemplo. Cada parte segue a regra do próprio meio.
 - **Converter moeda estrangeira**: USD, EUR, GBP e outras.
 - **Vincular a Projeto / Viagem**: a despesa sai do Caixa da Casa e vai para o acerto do projeto.
-- **Comprovante**: anexar a foto da nota ou do comprovante é recurso Premium. Fica guardado durante o ciclo e 30 dias depois.
+- **Comprovante**: anexar a foto da nota ou do comprovante é recurso Premium. Fica guardado durante o ciclo e 30 dias depois. Fotos grandes são reduzidas antes de subir (lado maior com 1.600 pixels, em JPEG), o que mantém valor, data e CNPJ legíveis; PDF vai como está. Arquivo de até 10 MB.
 - Meus padrões de lançamento (Ajustes › Conta e segurança): o gasto novo já abre com as suas escolhas. Vale só para você.
 
 ## Quem pagou
@@ -402,9 +402,10 @@ Ajustes › Aplicativo › Aparência & Tema: sistema, claro ou escuro. A troca 
 - Ajustes › **Central de ajuda** (também no topo de Ajuda e feedback e na busca dos Ajustes). Na web, o endereço omnilar.web.app/ajuda abre sem login.
 - Mostra todos os temas desta ajuda, as perguntas frequentes e uma busca que ignora acentos. Toque num tema para ler inteiro.
 - **Ícone ? nas telas**: as telas e blocos principais (Fôlego, Fechamento, Importar fatura, Empréstimos, Caixinhas, Projetos, Relatórios, rateio, cartões, plano e outros) têm um ícone **?** discreto. Ele mostra em poucas linhas o que aquela parte faz e tem o atalho para o tema completo aqui na Central.
-- **Pergunte à IA**: escreva a dúvida e a IA responde na hora usando só esses temas. Embaixo da resposta aparece "Com base em:" com os temas usados; toque para abrir. Perguntar pede login e a permissão de IA.
+- **Pergunte à IA**: escreva a dúvida. Primeiro a Central procura sozinha nos temas, sem IA: se a pergunta for parecida com uma pergunta frequente, a resposta dela aparece na hora ("Achei nos temas da Central"), junto com os temas que falam do assunto. Se isso não resolver, toque em **Não resolveu? Perguntar à IA**.
+- Quando os temas não respondem com segurança, a pergunta vai direto para a IA, que responde usando só esses temas. Embaixo da resposta aparece "Com base em:" com os temas usados; toque para abrir. Perguntar pede login; a permissão de IA só é pedida quando a pergunta vai para a IA.
 - Se a IA não tiver certeza, ou se a resposta depender dos dados da sua casa, aparece **Perguntar à equipe**: abre um chamado de dúvida com a sua pergunta já escrita. Esse chamado vai direto para a equipe, sem outra resposta automática.
-- A pergunta não abre chamado sozinha e não fica guardada (perguntas repetidas podem ter a mesma resposta de outra pessoa, guardada por alguns dias sem o texto da pergunta). Limite: 30 perguntas por dia por pessoa (a administração pode mudar). Na demonstração a pergunta não vai para a IA.
+- A pergunta não abre chamado sozinha e não fica guardada (perguntas repetidas podem ter a mesma resposta de outra pessoa, guardada por alguns dias sem o texto da pergunta). Limite: 10 perguntas à IA por dia por pessoa (a administração pode mudar); as respostas achadas nos temas não contam. Na demonstração a pergunta não vai para a IA.
 - Com a IA pausada pela administração (ou no limite de gasto do app), o cartão mostra **Fale com a equipe** no lugar da pergunta: a busca e os temas continuam iguais, e a dúvida vira um chamado. A resposta automática e a sugestão de tipo no chamado também param; a equipe responde normalmente.
 
 ## Chamados

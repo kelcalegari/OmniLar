@@ -54,6 +54,8 @@ dependencies:
   pdf: ^3.13.1
   # QR do Pix copia-e-cola (Dart puro; já vinha como dependência do pdf)
   qr: ^3.0.2
+  # Reduz fotos de comprovante antes de subir (Dart puro; já vinha como dependência do pdf)
+  image: ^4.12.0
   firebase_core: ^5.0.0
   firebase_messaging: ^17.0.0
   web: ^1.1.1

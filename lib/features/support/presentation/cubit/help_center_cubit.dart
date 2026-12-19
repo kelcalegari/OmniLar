@@ -10,7 +10,8 @@ import '../../domain/entities/help_article.dart';
 
 enum HelpLoadStatus { loading, ready, failure }
 
-enum HelpAskStatus { idle, asking, answered, declined, failure }
+/// [local]: a Central achou a resposta nos temas, sem chamar a IA.
+enum HelpAskStatus { idle, local, asking, answered, declined, failure }
 
 class HelpCenterState extends Equatable {
   final HelpLoadStatus status;
@@ -22,6 +23,9 @@ class HelpCenterState extends Equatable {
   final String askedQuestion;
   final HelpAnswer? answer;
   final String? askError;
+
+  /// O que a busca local achou para a pergunta (status [HelpAskStatus.local]).
+  final HelpLocalAnswer? localAnswer;
 
   /// IA desligada no painel ou teto de gasto atingido: a Central troca o
   /// "Pergunte à IA" por "Fale com a equipe" (a busca segue igual).
@@ -37,6 +41,7 @@ class HelpCenterState extends Equatable {
     this.askedQuestion = '',
     this.answer,
     this.askError,
+    this.localAnswer,
     this.aiPaused = false,
     this.aiPausedMessage,
   });
@@ -56,6 +61,7 @@ class HelpCenterState extends Equatable {
   /// Temas para mostrar com a resposta: os citados ou, sem citação, os da
   /// busca local pela própria pergunta.
   List<HelpArticle> get relatedArticles {
+    if (askStatus == HelpAskStatus.local) return localAnswer?.articles ?? const [];
     final cited = citedArticles;
     if (cited.isNotEmpty) return cited;
     if (askedQuestion.isEmpty) return const [];
@@ -72,6 +78,8 @@ class HelpCenterState extends Equatable {
     HelpAnswer? answer,
     bool clearAnswer = false,
     String? askError,
+    HelpLocalAnswer? localAnswer,
+    bool clearLocalAnswer = false,
     bool? aiPaused,
     String? aiPausedMessage,
   }) => HelpCenterState(
@@ -83,13 +91,14 @@ class HelpCenterState extends Equatable {
     askedQuestion: askedQuestion ?? this.askedQuestion,
     answer: clearAnswer ? null : (answer ?? this.answer),
     askError: askError,
+    localAnswer: clearLocalAnswer ? null : (localAnswer ?? this.localAnswer),
     aiPaused: aiPaused ?? this.aiPaused,
     aiPausedMessage: aiPausedMessage ?? this.aiPausedMessage,
   );
 
   @override
   List<Object?> get props =>
-      [status, articles, query, hits, askStatus, askedQuestion, answer, askError, aiPaused, aiPausedMessage];
+      [status, articles, query, hits, askStatus, askedQuestion, answer, askError, localAnswer, aiPaused, aiPausedMessage];
 }
 
 /// Central de ajuda: temas, busca local e pergunta à IA.
@@ -129,11 +138,30 @@ class HelpCenterCubit extends Cubit<HelpCenterState> {
     emit(state.copyWith(query: q, hits: q.isEmpty ? const [] : HelpSearch.search(state.articles, q)));
   }
 
-  /// Manda a pergunta à IA (pedindo a permissão de IA antes, se faltar).
-  Future<void> ask(String question) async {
+  /// Responde a pergunta: primeiro procura nos temas, sem IA; se achar uma
+  /// pergunta frequente parecida ou temas com todas as palavras, mostra isso
+  /// e para ali (a pessoa pode pedir a IA em seguida, com [skipLocal]).
+  /// Sem nada seguro, manda à IA (pedindo a permissão de IA antes, se faltar).
+  Future<void> ask(String question, {bool skipLocal = false}) async {
     final q = question.trim();
     if (q.length < 5 || state.askStatus == HelpAskStatus.asking) return;
-    emit(state.copyWith(askStatus: HelpAskStatus.asking, askedQuestion: q, clearAnswer: true));
+    if (!skipLocal) {
+      final local = HelpSearch.answerLocally(state.articles, q);
+      if (!local.isEmpty) {
+        emit(
+          state.copyWith(
+            askStatus: HelpAskStatus.local,
+            askedQuestion: q,
+            clearAnswer: true,
+            localAnswer: local,
+          ),
+        );
+        return;
+      }
+    }
+    emit(
+      state.copyWith(askStatus: HelpAskStatus.asking, askedQuestion: q, clearAnswer: true, clearLocalAnswer: true),
+    );
     if (!await AiConsent.request()) {
       emit(state.copyWith(askStatus: HelpAskStatus.declined));
       return;
@@ -150,5 +178,7 @@ class HelpCenterCubit extends Cubit<HelpCenterState> {
     }
   }
 
-  void clearAnswer() => emit(state.copyWith(askStatus: HelpAskStatus.idle, askedQuestion: '', clearAnswer: true));
+  void clearAnswer() => emit(
+    state.copyWith(askStatus: HelpAskStatus.idle, askedQuestion: '', clearAnswer: true, clearLocalAnswer: true),
+  );
 }

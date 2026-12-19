@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/utils/uuid.dart';
+import 'receipt_image_compressor.dart';
 
 class ReceiptAttachmentFile {
   final String name;
@@ -71,21 +72,24 @@ class ReceiptAttachmentService {
 
   /// Faz upload do arquivo para o bucket privado `receipts`.
   /// Caminho: `{houseId}/expenses/{expenseId}_{timestamp}.{ext}`
+  ///
+  /// Fotos grandes são reduzidas antes (ver [ReceiptImageCompressor]).
   Future<String> uploadReceipt({
     required String houseId,
     required ReceiptAttachmentFile file,
     String? expenseId,
   }) async {
-    final ext = _extensionFromName(file.name);
+    final compressed = await ReceiptImageCompressor.compress(file.bytes, file.contentType);
+    final ext = compressed?.extension ?? _extensionFromName(file.name);
     final targetExpenseId = expenseId ?? generateUuidV4();
     final timestamp = clock.now().millisecondsSinceEpoch;
     final path = '$houseId/expenses/${targetExpenseId}_$timestamp.$ext';
 
     await _supabase.storage.from(bucketName).uploadBinary(
           path,
-          file.bytes,
+          compressed?.bytes ?? file.bytes,
           fileOptions: FileOptions(
-            contentType: file.contentType,
+            contentType: compressed?.contentType ?? file.contentType,
             upsert: true,
           ),
         );

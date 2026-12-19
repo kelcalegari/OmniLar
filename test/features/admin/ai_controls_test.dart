@@ -60,10 +60,10 @@ void main() {
 
       cubit.setUse(AiUse.supportAsk, false);
       cubit.setDailyBudget(2);
-      cubit.setSupportLimit('ask', 10);
+      cubit.setSupportLimit('ask', 5);
       cubit.setSupportLimit('answer', 15); // igual ao padrão: não guarda
       expect(cubit.state.hasChanges, isTrue);
-      expect(cubit.state.draft!.supportLimits, {'ask': 10});
+      expect(cubit.state.draft!.supportLimits, {'ask': 5});
 
       cubit.discard();
       expect(cubit.state.hasChanges, isFalse);

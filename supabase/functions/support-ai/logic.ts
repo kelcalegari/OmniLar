@@ -22,7 +22,7 @@ export interface SupportMessageRow {
 }
 
 /** Limites diários por pessoa (a cota do Gemini é do app, não da casa). */
-export const DAILY_LIMITS = { suggest: 40, answer: 15, analyze: 200, ask: 30 } as const;
+export const DAILY_LIMITS = { suggest: 40, answer: 15, analyze: 200, ask: 10 } as const;
 
 /**
  * Limpeza antes de mandar texto à IA: além de CPF e cartão (mask.ts),
