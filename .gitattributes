@@ -1,1 +1,3 @@
 *.sh text eol=lf
+Documentacao/ajuda/**/*.md text eol=lf
+supabase/functions/support-ai/knowledge.ts text eol=lf
