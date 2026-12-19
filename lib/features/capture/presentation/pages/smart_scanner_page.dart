@@ -280,7 +280,7 @@ class _SmartScannerPageState extends State<SmartScannerPage>
       unawaited(sl<CaptureDraftStore>().clear());
     }
     if (sl.isRegistered<CaptureBackgroundQueue>()) {
-      sl<CaptureBackgroundQueue>().cancel();
+      sl<CaptureBackgroundQueue>().cancel(keepPending: false);
     }
   }
 
@@ -604,10 +604,11 @@ class _SmartScannerPageState extends State<SmartScannerPage>
     }
   }
 
-  /// Foto com o QR da NFC-e: tenta a nota na Sefaz antes da IA. Nulo quando a
-  /// foto não tem QR de nota ou a Sefaz não entregou; aí a IA lê a foto.
-  /// Na web não há leitura de QR em foto: vai direto para a IA.
-  Future<({CaptureProposal? proposal, String? failure})> _nfceFromPhoto(
+  /// Foto lida no aparelho antes da IA: código de barras do boleto vira a
+  /// proposta na hora (sem IA e sem internet); QR da NFC-e tenta a nota na
+  /// Sefaz. Nulo quando a foto não tem código que resolva ou a Sefaz não
+  /// entregou; aí a IA lê a foto. Na web não há leitura de código em foto.
+  Future<({CaptureProposal? proposal, String? failure})> _codesFromPhoto(
     String path,
   ) async {
     final controller = _scannerController;
@@ -620,13 +621,24 @@ class _SmartScannerPageState extends State<SmartScannerPage>
     try {
       final capture = await controller.analyzeImage(
         path,
-        formats: const [BarcodeFormat.qrCode],
+        formats: const [
+          BarcodeFormat.qrCode,
+          BarcodeFormat.itf14,
+          BarcodeFormat.itf2of5,
+        ],
       );
       for (final barcode in capture?.barcodes ?? const <Barcode>[]) {
         final raw = barcode.rawValue?.trim();
-        final host = raw == null
-            ? ''
-            : (Uri.tryParse(raw)?.host.toLowerCase() ?? '');
+        if (raw == null || raw.isEmpty) continue;
+        // Código de barras do boleto (44 dígitos) que confere: não precisa de IA
+        if (BoletoCodeReader.digitsOf(raw).length == 44 && !raw.startsWith('http')) {
+          try {
+            return (proposal: CaptureService.proposalFromBoletoCode(raw), failure: null);
+          } on BoletoCodeError {
+            continue;
+          }
+        }
+        final host = Uri.tryParse(raw)?.host.toLowerCase() ?? '';
         if (host.endsWith('.gov.br')) {
           url = raw;
           break;
@@ -659,18 +671,25 @@ class _SmartScannerPageState extends State<SmartScannerPage>
   Future<void> _pickImage(ImageSource source, {bool trySefaz = true}) async {
     try {
       final picker = ImagePicker();
-      final image = await picker.pickImage(source: source, imageQuality: 85);
+      // Lado maior em 2048 px: lê igual, ocupa menos e cabe guardado no
+      // aparelho para a leitura sem internet
+      final image = await picker.pickImage(
+        source: source,
+        imageQuality: 85,
+        maxWidth: 2048,
+        maxHeight: 2048,
+      );
       if (image == null) return;
 
       setState(() {
         _isProcessing = true;
         _processingMessage = trySefaz
-            ? 'Procurando o QR Code da nota...'
+            ? 'Procurando o código do boleto ou o QR da nota...'
             : 'Auditando imagem com inteligência artificial...';
       });
 
       final fromQr = trySefaz
-          ? await _nfceFromPhoto(image.path)
+          ? await _codesFromPhoto(image.path)
           : (proposal: null, failure: null);
       if (fromQr.proposal != null) {
         final bytes = await image.readAsBytes();
@@ -759,8 +778,11 @@ class _SmartScannerPageState extends State<SmartScannerPage>
         final choice = await showDialog<_AiRetryChoice>(
           context: context,
           barrierDismissible: false,
-          builder: (_) =>
-              _AiRetryDialog(error: e, autoRetry: e.canRetry && waits < 3),
+          builder: (_) => _AiRetryDialog(
+            error: e,
+            // Sem internet não adianta contar segundos: guarda e lê quando voltar
+            autoRetry: e.canRetry && e.scope != CaptureAiScope.offline && waits < 3,
+          ),
         );
         if (!mounted) return null;
         switch (choice) {
@@ -778,9 +800,11 @@ class _SmartScannerPageState extends State<SmartScannerPage>
             }
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Text(
-                    'Vamos avisar quando a leitura ficar pronta. Sua foto está guardada.',
+                    e.scope == CaptureAiScope.offline
+                        ? 'Sua foto está guardada. Vamos ler quando a internet voltar e avisar quando estiver pronta.'
+                        : 'Vamos avisar quando a leitura ficar pronta. Sua foto está guardada.',
                   ),
                 ),
               );
@@ -878,17 +902,7 @@ class _SmartScannerPageState extends State<SmartScannerPage>
   /// com número errado não vira proposta: o usuário é avisado.
   CaptureProposal? _proposalFromCode(String raw, {bool quiet = false}) {
     try {
-      final code = BoletoCodeReader.read(raw);
-      return CaptureProposal(
-        id: 'prop_boleto_${clock.now().millisecondsSinceEpoch}',
-        documentType: DocumentType.boleto,
-        title: code.suggestedTitle,
-        totalAmount: code.amount ?? const Money(0),
-        date: clock.now(),
-        dueDate: code.dueDate,
-        rawCode: code.digitableLine,
-        capturedAt: clock.now(),
-      );
+      return CaptureService.proposalFromBoletoCode(raw);
     } on BoletoCodeError catch (e) {
       if (!quiet && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -3561,19 +3575,25 @@ class _AiRetryDialogState extends State<_AiRetryDialog> {
   @override
   Widget build(BuildContext context) {
     final isOff = widget.error.scope == CaptureAiScope.off;
+    final isOffline = widget.error.scope == CaptureAiScope.offline;
     // IA desligada no painel se comporta como o limite do dia: esperar não adianta
     final isDaily = widget.error.scope == CaptureAiScope.day || isOff;
     final counting = widget.autoRetry && _secondsLeft > 0;
     return AlertDialog(
       title: Text(
-        isOff
+        isOffline
+            ? 'Sem internet'
+            : isOff
             ? 'Leitura por IA pausada'
             : isDaily
             ? 'Limite de leituras de hoje'
             : 'A leitura por IA está ocupada',
       ),
       content: Text(
-        isDaily
+        isOffline
+            ? 'A leitura por IA precisa de internet. Sua foto fica guardada e é lida sozinha quando a conexão voltar; '
+                  'se preferir, preencha à mão agora e a leitura completa os campos vazios depois.'
+            : isDaily
             ? '${widget.error.message}\n\nSua foto está guardada: você pode preencher à mão.'
             : counting
             ? 'Tentando de novo em $_secondsLeft s. Sua foto está guardada.'
@@ -3594,7 +3614,7 @@ class _AiRetryDialogState extends State<_AiRetryDialog> {
           TextButton(
             key: const Key('ai_retry_background'),
             onPressed: () => Navigator.pop(context, _AiRetryChoice.background),
-            child: const Text('Continuar em 2º plano'),
+            child: Text(isOffline ? 'Ler quando voltar' : 'Continuar em 2º plano'),
           ),
         if (!isDaily)
           FilledButton(

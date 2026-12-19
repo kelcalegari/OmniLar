@@ -52,6 +52,8 @@ dependencies:
   mobile_scanner: ^7.4.2
   http: ^1.6.0
   pdf: ^3.13.1
+  # Descomprime o texto de PDF no aparelho (leitura de boleto sem IA; já vinha com o pdf)
+  archive: ^4.0.0
   # QR do Pix copia-e-cola (Dart puro; já vinha como dependência do pdf)
   qr: ^3.0.2
   # Reduz fotos de comprovante antes de subir (Dart puro; já vinha como dependência do pdf)

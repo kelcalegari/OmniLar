@@ -17,4 +17,6 @@ Ajustes › Aplicativo › Aparência & Tema: sistema, claro ou escuro. A troca 
 ## Sem internet
 - O app abre com a última cópia salva no aparelho (cifrada).
 - Lançamentos simples, marcar e excluir itens de compras e tarefas entram numa fila e são enviados quando a conexão volta.
+- Escanear: boleto pelo visor, pela foto (código de barras) ou PDF com linha digitável funciona sem internet. Foto de cupom fica guardada e é lida pela IA quando a conexão volta.
+- Assistente: responde com o entendimento simples do app (Caixa, empréstimos, lista, agenda e comandos de despesa, aporte e item da lista).
 - Editar lançamentos, fechar o ciclo e importar precisam de internet.

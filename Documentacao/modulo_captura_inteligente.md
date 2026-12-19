@@ -56,7 +56,8 @@ Documentação Funcional: Módulo de Captura Inteligente (Foto, QR Code e Boleto
 * Foto para Tarefa: cria tarefa com a imagem anexada e título/categoria sugeridos.
 * Foto para Evento: lê convite ou receita e cria um evento rascunho (data, local, título).
 * Histórico de Capturas: lista de capturas com status (Pendente de revisão, Confirmada, Descartada).
-* Fila Offline: capturas feitas sem internet ficam na fila e são processadas ao reconectar.
+* Fila Offline: foto ou PDF sem internet (ou com o servidor fora do ar) fica guardado no aparelho (`CaptureDraftStore.savePendingRead`, até 2 MB) e o `CaptureBackgroundQueue` tenta de novo com intervalo crescente até 5 min, sem gastar as tentativas; ao voltar ao app tenta na hora e, depois de fechar o app, recomeça ao abrir. Uma leitura pendente por casa.
+* Leitura local antes da IA: código de barras do boleto na foto (`analyzeImage` com ITF) e linha digitável no texto do PDF (`PdfText`, descomprime os fluxos FlateDecode), conferidos pelo `BoletoCodeReader` (44, 47 e 48 dígitos).
 
 5. Experiência do Usuário (UX) e Navegação
    5.1. Pontos de Entrada
@@ -95,7 +96,7 @@ O arquivo original fica no storage com acesso controlado por RLS. `file_hash` aj
 * Mesma nota capturada duas vezes oferece vincular (RN06).
 * Boleto com dígito verificador inválido é rejeitado (RN10).
 * Comprovante de Pix sugere baixa da parcela correta (RN11).
-* Sem internet, a captura entra na fila (Fila Offline).
+* Sem internet, a captura entra na fila (Fila Offline) e o diálogo mostra "Sem internet" com "Ler quando voltar" e "Preencher à mão".
 * Imagem enviada tem CPF e dados de cartão mascarados (RN05).
 
 8. Fora do Escopo (Versão Atual)

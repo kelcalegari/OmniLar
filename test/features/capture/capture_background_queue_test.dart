@@ -126,6 +126,70 @@ void main() {
     );
 
     test(
+      'sem internet não gasta as tentativas, guarda o arquivo e lê quando a conexão volta',
+      () async {
+        final store = CaptureDraftStore(null, () => 'house_offline_test');
+        final service = _FakeCaptureService([
+          CaptureAiError.offline(),
+          CaptureAiError.offline(),
+          CaptureAiError.offline(),
+          sampleAiProposal,
+        ]);
+        final queue = CaptureBackgroundQueue(captureService: service, draftStore: store);
+
+        queue.enqueue(
+          bytes: Uint8List.fromList([9, 8, 7]),
+          fileName: 'cupom_offline.jpg',
+          mimeType: 'image/jpeg',
+          initialDelaySeconds: 1,
+          maxAttempts: 1,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 1300));
+
+        // 1ª tentativa sem internet: continua esperando, sem virar "manual"
+        expect(service.calls, 1);
+        expect(queue.state.value.status, BackgroundCaptureStatus.waiting);
+        expect(queue.state.value.message, contains('Sem internet'));
+        final pending = await store.loadPendingRead('house_offline_test');
+        expect(pending?.fileName, 'cupom_offline.jpg');
+
+        // O app voltou ao primeiro plano: tenta já, sem esperar a contagem
+        queue.retryNow();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        queue.retryNow();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        queue.retryNow();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        expect(service.calls, 4);
+        expect(queue.state.value.status, BackgroundCaptureStatus.ready);
+        expect((await store.load('house_offline_test'))!.proposal.title, 'PANIFICADORA ESTRELA LTDA');
+        // Leu: o arquivo guardado sai do aparelho
+        expect(await store.loadPendingRead('house_offline_test'), isNull);
+        queue.cancel();
+      },
+    );
+
+    test('leitura guardada recomeça ao abrir o app', () async {
+      final store = CaptureDraftStore(null, () => 'house_restore_test');
+      await store.savePendingRead(PendingCaptureRead(
+        bytes: Uint8List.fromList([1, 2]),
+        fileName: 'boleto_guardado.jpg',
+        mimeType: 'image/jpeg',
+        savedAt: DateTime.now(),
+      ));
+      final service = _FakeCaptureService([sampleAiProposal]);
+      final queue = CaptureBackgroundQueue(captureService: service, draftStore: store);
+
+      await queue.restorePending();
+      expect(queue.isActive, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 3300));
+
+      expect(service.calls, 1);
+      expect(queue.state.value.status, BackgroundCaptureStatus.ready);
+    });
+
+    test(
       'quando a pessoa já está editando em primeiro plano, não sobrescreve o store sozinha (RN17)',
       () async {
         final store = CaptureDraftStore(null, () => 'house_fg_test');

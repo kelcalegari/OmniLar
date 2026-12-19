@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 import 'package:omni_lar/core/domain/value_objects/money.dart';
 import 'package:omni_lar/core/domain/value_objects/financial_cycle.dart';
 import 'package:omni_lar/features/assistant/domain/entities/assistant_message.dart';
@@ -378,6 +379,82 @@ void main() {
       await service.executeAction(proposal, activeMemberId: 'member_carlos');
 
       verify(() => mockFinance.addContribution(any(that: isA<Contribution>()))).called(1);
+    });
+  });
+
+  group('Entendimento local (sem IA ou antes dela)', () {
+    setUp(() {
+      when(() => mockFinance.getPaymentMethods()).thenAnswer((_) async => [
+        const PaymentMethod(id: 'pm_card_carlos', name: 'Nubank Carlos', type: PaymentMethodType.card),
+        const PaymentMethod(id: 'pm_pix', name: 'Pix', type: PaymentMethodType.pix),
+      ]);
+      when(() => mockCalendar.getEvents()).thenAnswer((_) async => []);
+      when(() => mockCalendar.getTasks()).thenAnswer((_) async => []);
+    });
+
+    test('valor: prefere o número com reais e entende milhar', () {
+      expect(AssistantInterpreterService.extractAmount('comprei 2 pizzas por 80')!.cents, 8000);
+      expect(AssistantInterpreterService.extractAmount('paguei R\$ 1.234,56 no aluguel')!.cents, 123456);
+      expect(AssistantInterpreterService.extractAmount('gastei 1.200 no conserto')!.cents, 120000);
+      expect(AssistantInterpreterService.extractAmount('gastei 50,90 na farmácia')!.cents, 5090);
+      expect(AssistantInterpreterService.extractAmount('3 cervejas de 12 reais')!.cents, 1200);
+      expect(AssistantInterpreterService.extractAmount('comprei pão'), isNull);
+    });
+
+    test('"gastei 200 no mercado" é despesa, não a lista de compras', () async {
+      final result = await service.interpretMessage('gastei 200 no mercado no pix');
+      expect(result.actions.single.toolName, 'finance.addExpense');
+      expect(result.actions.single.arguments['cents'], 20000);
+    });
+
+    test('"paguei 80 de luz pelo caixa" é despesa, não o resumo do Caixa', () async {
+      final result = await service.interpretMessage('paguei 80 de luz pelo caixa');
+      expect(result.textResponse.toLowerCase(), contains('qual meio de pagamento'));
+      expect(result.textResponse, contains('80,00'));
+    });
+
+    test('compromisso na agenda não vira item da lista de compras', () async {
+      final result = await service.interpretMessage('adicionar consulta na agenda');
+      expect(result.actions.where((a) => a.toolName == 'shopping.addItem'), isEmpty);
+    });
+
+    test('comando claro é entendido no aparelho, sem chamar a IA', () async {
+      final offline = AssistantInterpreterService(
+        financeRepository: mockFinance,
+        p2pRepository: mockP2P,
+        shoppingRepository: mockShopping,
+        calendarRepository: mockCalendar,
+        supabaseClient: SupabaseClient('http://127.0.0.1:9', 'anon'),
+      );
+      final result = await offline.interpretMessage('gastei 45 na farmácia no nubank');
+      expect(result.actions.single.arguments['cents'], 4500);
+      expect(result.textResponse, isNot(contains(AssistantInterpreterService.offlineNotice)));
+    });
+
+    test('sem conexão com a IA, o local responde e avisa que é o modo simples', () async {
+      final offline = AssistantInterpreterService(
+        financeRepository: mockFinance,
+        p2pRepository: mockP2P,
+        shoppingRepository: mockShopping,
+        calendarRepository: mockCalendar,
+        supabaseClient: SupabaseClient('http://127.0.0.1:9', 'anon'),
+      );
+      final result = await offline.interpretMessage('o que tem na agenda hoje?');
+      expect(result.textResponse, contains(AssistantInterpreterService.offlineNotice));
+      expect(result.textResponse, contains('compromissos'));
+    });
+
+    test('pergunta com "despesa" e um ano não vira lançamento no modo estrito', () async {
+      final offline = AssistantInterpreterService(
+        financeRepository: mockFinance,
+        p2pRepository: mockP2P,
+        shoppingRepository: mockShopping,
+        calendarRepository: mockCalendar,
+        supabaseClient: SupabaseClient('http://127.0.0.1:9', 'anon'),
+      );
+      final result = await offline.interpretMessage('qual a maior despesa de 2026?');
+      // Foi para a IA (que falhou aqui) em vez de propor lançar R\$ 2.026
+      expect(result.textResponse, contains(AssistantInterpreterService.offlineNotice));
     });
   });
 }

@@ -28,8 +28,12 @@ class BackgroundCaptureEvent {
   });
 }
 
-/// Processa em segundo plano uma captura que encontrou limite por minuto (429)
-/// ou instabilidade do Gemini (RN14, RN17, RN20).
+/// Processa em segundo plano uma captura que encontrou limite por minuto (429),
+/// instabilidade do Gemini ou falta de internet (RN14, RN17, RN20).
+///
+/// Sem internet, as tentativas não se esgotam: o intervalo cresce até 5 min e
+/// [retryNow] (app voltou ao primeiro plano) tenta na hora. O arquivo fica
+/// guardado no aparelho e a leitura recomeça ao abrir o app ([restorePending]).
 ///
 /// Quando a leitura fica pronta:
 /// - grava o rascunho no [CaptureDraftStore] (ou avisa a tela aberta se a
@@ -54,6 +58,13 @@ class CaptureBackgroundQueue {
   Timer? _countdownTimer;
   int _activeToken = 0;
 
+  /// Tentativas sem internet antes de desistir (~4 h com o intervalo máximo).
+  static const maxOfflineAttempts = 50;
+  static const _maxOfflineDelaySeconds = 300;
+
+  /// Job em andamento, para [retryNow].
+  ({Uint8List bytes, String fileName, String mimeType, int attempt, int maxAttempts, int offlineAttempts})? _job;
+
   /// Verdadeiro enquanto a tela de revisão está aberta para edição manual;
   /// nesse caso a resposta tardia não sobrescreve o store sozinha (RN17).
   bool isEditingInForeground = false;
@@ -73,6 +84,12 @@ class CaptureBackgroundQueue {
   }) {
     cancel();
     final token = ++_activeToken;
+    unawaited(draftStore.savePendingRead(PendingCaptureRead(
+      bytes: bytes,
+      fileName: fileName,
+      mimeType: mimeType,
+      savedAt: clock.now(),
+    )));
     _scheduleAttempt(
       token: token,
       bytes: bytes,
@@ -84,6 +101,35 @@ class CaptureBackgroundQueue {
     );
   }
 
+  /// Leitura que ficou guardada (app fechado sem internet): recomeça.
+  Future<void> restorePending() async {
+    if (isActive) return;
+    final pending = await draftStore.loadPendingRead();
+    if (pending == null || isActive) return;
+    enqueue(
+      bytes: pending.bytes,
+      fileName: pending.fileName,
+      mimeType: pending.mimeType,
+      initialDelaySeconds: 3,
+    );
+  }
+
+  /// Tenta já, sem esperar a contagem (ex.: o app voltou ao primeiro plano).
+  void retryNow() {
+    final job = _job;
+    if (job == null || state.value.status != BackgroundCaptureStatus.waiting) return;
+    _countdownTimer?.cancel();
+    unawaited(_executeAttempt(
+      token: _activeToken,
+      bytes: job.bytes,
+      fileName: job.fileName,
+      mimeType: job.mimeType,
+      attempt: job.attempt,
+      maxAttempts: job.maxAttempts,
+      offlineAttempts: job.offlineAttempts,
+    ));
+  }
+
   void _scheduleAttempt({
     required int token,
     required Uint8List bytes,
@@ -92,13 +138,25 @@ class CaptureBackgroundQueue {
     required int delaySeconds,
     required int attempt,
     required int maxAttempts,
+    int offlineAttempts = 0,
   }) {
     if (token != _activeToken) return;
+    _job = (
+      bytes: bytes,
+      fileName: fileName,
+      mimeType: mimeType,
+      attempt: attempt,
+      maxAttempts: maxAttempts,
+      offlineAttempts: offlineAttempts,
+    );
     var remaining = delaySeconds < 1 ? 1 : delaySeconds;
+    final waitingMessage = offlineAttempts > 0
+        ? 'Sem internet: "$fileName" será lido quando a conexão voltar.'
+        : 'Aguardando para ler "$fileName" em segundo plano...';
     state.value = BackgroundCaptureEvent(
       status: BackgroundCaptureStatus.waiting,
       secondsLeft: remaining,
-      message: 'Aguardando para ler "$fileName" em segundo plano...',
+      message: waitingMessage,
     );
 
     _countdownTimer?.cancel();
@@ -118,13 +176,14 @@ class CaptureBackgroundQueue {
             mimeType: mimeType,
             attempt: attempt,
             maxAttempts: maxAttempts,
+            offlineAttempts: offlineAttempts,
           ),
         );
       } else {
         state.value = BackgroundCaptureEvent(
           status: BackgroundCaptureStatus.waiting,
           secondsLeft: remaining,
-          message: 'Aguardando para ler "$fileName" em segundo plano...',
+          message: waitingMessage,
         );
       }
     });
@@ -137,6 +196,7 @@ class CaptureBackgroundQueue {
     required String mimeType,
     required int attempt,
     required int maxAttempts,
+    int offlineAttempts = 0,
   }) async {
     if (token != _activeToken) return;
     state.value = BackgroundCaptureEvent(
@@ -161,6 +221,21 @@ class CaptureBackgroundQueue {
       await _onProposalReady(proposal, attachment);
     } on CaptureAiError catch (e) {
       if (token != _activeToken) return;
+      // Sem internet não gasta tentativa: espera a conexão, cada vez mais espaçado
+      if (e.scope == CaptureAiScope.offline && offlineAttempts < maxOfflineAttempts) {
+        final delay = 30 * (1 << (offlineAttempts < 4 ? offlineAttempts : 4));
+        _scheduleAttempt(
+          token: token,
+          bytes: bytes,
+          fileName: fileName,
+          mimeType: mimeType,
+          delaySeconds: delay > _maxOfflineDelaySeconds ? _maxOfflineDelaySeconds : delay,
+          attempt: attempt,
+          maxAttempts: maxAttempts,
+          offlineAttempts: offlineAttempts + 1,
+        );
+        return;
+      }
       if (e.canRetry && attempt < maxAttempts) {
         _scheduleAttempt(
           token: token,
@@ -188,6 +263,8 @@ class CaptureBackgroundQueue {
     CaptureProposal proposal,
     ReceiptAttachmentFile attachment,
   ) async {
+    _job = null;
+    await draftStore.clearPendingRead();
     final isBoleto = proposal.documentType == DocumentType.boleto;
     final itemsSum = proposal.items.fold<int>(0, (sum, i) => sum + i.totalPrice.cents);
     final draft = CaptureDraft(
@@ -232,6 +309,8 @@ class CaptureBackgroundQueue {
     ReceiptAttachmentFile attachment,
     String errorMessage,
   ) async {
+    _job = null;
+    await draftStore.clearPendingRead();
     final manual = CaptureService.manualProposal(fileName);
     final draft = CaptureDraft(
       savedAt: clock.now(),
@@ -292,7 +371,11 @@ class CaptureBackgroundQueue {
     }
   }
 
-  void cancel() {
+  /// Para a leitura (a pessoa lançou à mão ou descartou). Também esquece o
+  /// arquivo guardado, a menos que [keepPending].
+  void cancel({bool keepPending = true}) {
+    _job = null;
+    if (!keepPending) unawaited(draftStore.clearPendingRead());
     _activeToken++;
     _countdownTimer?.cancel();
     _countdownTimer = null;

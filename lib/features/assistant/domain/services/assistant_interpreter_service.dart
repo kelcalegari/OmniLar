@@ -57,11 +57,23 @@ class AssistantInterpreterService {
     this.supabaseClient,
   });
 
+  /// Tempo máximo de espera pela IA: com rede ruim, o entendimento local
+  /// responde em vez de deixar a conversa parada.
+  static const aiTimeout = Duration(seconds: 20);
+
+  /// Aviso que acompanha a resposta local quando a IA não respondeu.
+  static const offlineNotice =
+      'Sem conexão com a IA agora: respondi com o entendimento simples do app, que funciona sem internet.';
+
   /// Processa a mensagem em linguagem natural.
   /// Implementa a estratégia arquitetural "Código primeiro, IA depois":
-  /// 1. Consultas frequentes fechadas rodam direto via código/SQL local sem gastar cota de IA.
+  /// 1. Consultas frequentes fechadas e comandos claros (despesa ou aporte com
+  ///    um valor, item na lista, simulação de compra) são entendidos no
+  ///    aparelho, sem IA e sem internet. Ações sempre passam pelo cartão de
+  ///    confirmação.
   /// 2. Perguntas abertas e comandos complexos chamam a Edge Function com Gemini.
-  /// 3. Em modo offline, erro de rede ou modo demo, recorre ao processador determinístico com fallback gracioso.
+  /// 3. Sem internet, tempo esgotado, limite ou cota da IA, IA desligada ou
+  ///    modo demo: o entendimento local responde, avisando que é o modo simples.
   Future<NaturalLanguageInterpretation> interpretMessage(
     String query, {
     FinancialCycle? currentCycle,
@@ -97,13 +109,17 @@ class AssistantInterpreterService {
       return _queryShoppingList();
     }
 
+    // Comando claro: o entendimento local resolve sem gastar IA
+    final clear = await _interpretLocally(query, cycle, effectiveMemberId, history: history, strict: true);
+    if (clear != null) return clear;
+
     // =========================================================================
     // 2. TENTATIVA DE PROCESSAMENTO VIA EDGE FUNCTION (GEMINI + TOOLS + BYOK)
     // =========================================================================
     final client = supabaseClient;
     final isDemo = authRepository?.isDemoMode ?? false;
 
-    // IA desligada no painel (ou teto de gasto): o entendimento local responde e avisa
+    // Por que a IA não respondeu: o entendimento local responde e avisa
     String? aiOffNotice;
 
     // Sem a permissão da IA, vale só o entendimento local
@@ -115,7 +131,7 @@ class AssistantInterpreterService {
         final houseId = authRepository?.currentHouse?.id ?? 'house_default';
 
         // Prepara contexto resumido para enriquecer a inferência do Gemini
-        final contextSummary = await _buildContextSummary(cycle, effectiveMemberId);
+        final contextSummary = await _buildContextSummary(cycle, effectiveMemberId).timeout(aiTimeout);
 
         final response = await client.functions.invoke(
           'assistant',
@@ -131,7 +147,7 @@ class AssistantInterpreterService {
               'text': m.content,
             }).toList(),
           },
-        );
+        ).timeout(aiTimeout);
 
         final data = response.data;
         if (data is Map<String, dynamic>) {
@@ -164,72 +180,32 @@ class AssistantInterpreterService {
               usingCustomKey: usingCustomKey,
             );
           } else if (data['quotaExhausted'] == true || data['rateLimited'] == true) {
-            final isCustom = data['isCustomKey'] as bool? ?? (userApiKey != null && userApiKey.isNotEmpty);
-            if (isCustom) {
-              return const NaturalLanguageInterpretation(
-                textResponse: '⚠️ Os tokens ou o limite por minuto da sua chave pessoal do Google AI Studio foram esgotados (Erro 429 / RESOURCE_EXHAUSTED).\n'
-                    '• No plano gratuito, há um limite de requisições por minuto (RPM) — tente novamente em cerca de 1 minuto.\n'
-                    '• Se a cota diária terminou, confira seu painel no Google AI Studio ou alterne para a cota padrão do app em Ajustes.',
-                suggestions: [
-                  'Configurar chave pessoal nos Ajustes',
-                  'Quanto sobrou no Caixa?',
-                  'O que falta na lista de compras?',
-                ],
-                usingCustomKey: true,
-              );
-            }
-            return NaturalLanguageInterpretation(
-              textResponse: data['error'] as String? ??
-                  'A cota diária gratuita do assistente foi atingida para sua casa.',
-              suggestions: const [
-                'Configurar chave pessoal nos Ajustes',
-                'Quanto sobrou no Caixa?',
-                'O que falta na lista de compras?',
-              ],
-              usingCustomKey: false,
-            );
+            aiOffNotice = _quotaNotice(data['error'] as String?, isCustomKey: data['isCustomKey'] as bool? ?? (userApiKey != null && userApiKey.isNotEmpty));
           }
         }
       } on FunctionException catch (fe) {
         final details = fe.details;
         if (fe.status == 503 && details is Map && details['code'] == 'ai_disabled') {
           aiOffNotice = details['error'] as String?;
-        }
-        if (fe.status == 429) {
-          final isCustom = (userApiKey != null && userApiKey.isNotEmpty);
-          if (isCustom) {
-            return const NaturalLanguageInterpretation(
-              textResponse: '⚠️ Os tokens ou limite de requisições por minuto da sua chave pessoal do Google AI Studio foram esgotados (Erro 429 / RESOURCE_EXHAUSTED).\n'
-                  'Aguarde cerca de 1 minuto para tentar novamente ou verifique seu painel no Google AI Studio.',
-              suggestions: [
-                'Configurar chave pessoal nos Ajustes',
-                'Quanto sobrou no Caixa?',
-                'O que falta na lista de compras?',
-              ],
-              usingCustomKey: true,
-            );
-          } else {
-            return const NaturalLanguageInterpretation(
-              textResponse: 'A cota diária gratuita do assistente para esta casa foi atingida.\n'
-                  'Você pode adicionar sua chave pessoal gratuita do Google AI Studio em Ajustes.',
-              suggestions: [
-                'Configurar chave pessoal nos Ajustes',
-                'Quanto sobrou no Caixa?',
-                'O que falta na lista de compras?',
-              ],
-              usingCustomKey: false,
-            );
-          }
+        } else if (fe.status == 429) {
+          // Limite por minuto ou cota do dia: o local responde em vez de só avisar
+          aiOffNotice = _quotaNotice(
+            details is Map ? details['error'] as String? : null,
+            isCustomKey: userApiKey != null && userApiKey.isNotEmpty,
+          );
+        } else {
+          aiOffNotice = offlineNotice;
         }
       } catch (_) {
-        // Em caso de falha de conexão, erro 500 ou timeout, recai graciosamente no fallback local
+        // Falha de conexão, erro 500 ou tempo esgotado: o local responde e avisa
+        aiOffNotice = offlineNotice;
       }
     }
 
     // =========================================================================
     // 3. FALLBACK LOCAL DETERMINÍSTICO (Offline / Demo / Testes)
     // =========================================================================
-    final local = await _interpretLocally(query, cycle, effectiveMemberId, history: history);
+    final local = (await _interpretLocally(query, cycle, effectiveMemberId, history: history))!;
     if (aiOffNotice == null || aiOffNotice.isEmpty) return local;
     return NaturalLanguageInterpretation(
       textResponse: 'ℹ️ $aiOffNotice\n\n${local.textResponse}',
@@ -239,14 +215,73 @@ class AssistantInterpreterService {
     );
   }
 
+  String _quotaNotice(String? serverMessage, {required bool isCustomKey}) {
+    final why = isCustomKey
+        ? 'A sua chave pessoal do Google AI Studio atingiu o limite (por minuto ou do dia).'
+        : (serverMessage?.trim().isNotEmpty == true ? serverMessage!.trim() : 'A IA atingiu o limite de uso desta casa.');
+    return '$why Respondi com o entendimento simples do app.';
+  }
+
+  /// Valor em reais citado na frase: prefere o número com "R\$" ou "reais",
+  /// depois o que vem após "por", "de", "valor" ou "custou", e por último o
+  /// último número. Entende milhar com ponto (1.234,56).
+  static ({int cents, String matched, int count})? extractAmount(String query) {
+    final matches = _amountPattern.allMatches(query).where((m) {
+      // Data (10/12), hora (10h), porcentagem e quantidade (2x) não são valor
+      final after = query.substring(m.end);
+      final before = query.substring(0, m.start);
+      return !RegExp(r'^\s*(?:/|%|h\b|x\b|kg\b|g\b|l\b|ml\b|un\b)', caseSensitive: false).hasMatch(after) &&
+          !before.endsWith('/');
+    }).toList();
+    if (matches.isEmpty) return null;
+
+    RegExpMatch pick = matches.last;
+    final withCurrency = matches.where((m) => m.group(1) != null || m.group(3) != null);
+    final afterKeyword = matches.where((m) => RegExp(
+          r'(?:\bpor|\bde|\bvalor|\bcustou|\bdeu|\bfoi|\bpaguei|\bgastei)\s*$',
+          caseSensitive: false,
+        ).hasMatch(query.substring(0, m.start)));
+    if (withCurrency.isNotEmpty) {
+      pick = withCurrency.first;
+    } else if (afterKeyword.isNotEmpty) {
+      pick = afterKeyword.first;
+    }
+
+    final cents = parseAmountCents(pick.group(2)!);
+    if (cents <= 0) return null;
+    return (cents: cents, matched: pick.group(0)!, count: matches.length);
+  }
+
+  static final _amountPattern = RegExp(
+    r'(r\$\s*)?(?<![\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d])(\s*(?:reais|real|conto|contos)\b)?',
+    caseSensitive: false,
+  );
+
+  /// "1.234,56", "1.234", "50,9", "50.90" e "50" em centavos.
+  static int parseAmountCents(String text) {
+    final t = text.trim();
+    if (RegExp(r'^\d{1,3}(?:\.\d{3})+$').hasMatch(t)) return Money.parse(t.replaceAll('.', '')).cents;
+    return Money.parse(t).cents;
+  }
+
+  /// Fala de agenda ou tarefa, que não é item de compra.
+  static final _calendarWords = RegExp(r'\b(?:agenda|compromisso|evento|tarefa|lembrete|reuni[aã]o|consulta)\b', caseSensitive: false);
+
   /// Processamento local determinístico via regras e regex.
-  Future<NaturalLanguageInterpretation> _interpretLocally(
+  ///
+  /// [strict]: só comandos claros (ação com um único valor, item na lista,
+  /// simulação de compra, resposta à pergunta do meio de pagamento); devolve
+  /// nulo para o resto, que vai para a IA. Sem [strict] sempre responde.
+  Future<NaturalLanguageInterpretation?> _interpretLocally(
     String query,
     FinancialCycle cycle,
     String activeMemberId, {
     List<AssistantMessage>? history,
+    bool strict = false,
   }) async {
     final lower = query.toLowerCase().trim();
+    final isQuestion = lower.contains('?') ||
+        RegExp(r'^(?:qual|quais|quanto|quantos|quantas|como|onde|quando|por que|porque|o que|tem|existe)\b').hasMatch(lower);
 
     // -------------------------------------------------------------------------
     // A. RESPOSTA A PERGUNTA DE MEIO DE PAGAMENTO PENDENTE
@@ -312,14 +347,13 @@ class AssistantInterpreterService {
         lower.contains('cabe no orçamento') ||
         lower.contains('cabe no caixa') ||
         lower.contains('estoura o ciclo')) {
-      final simMoneyMatch = RegExp(r'(?:r\$\s*|por\s+|de\s+|valor\s+)?(\d+(?:[.,]\d{1,2})?)\s*(?:reais|real)?', caseSensitive: false).firstMatch(query);
-      if (simMoneyMatch != null) {
-        final valStr = simMoneyMatch.group(1) ?? '0';
-        final parsedMoney = Money.parse(valStr.replaceAll(',', '.'));
-        if (parsedMoney.cents > 0) {
+      final simAmount = extractAmount(query);
+      if (simAmount != null) {
+        final parsedMoney = Money(simAmount.cents);
+        {
           final summary = await financeRepository.getCycleSummary(cycle);
           String cleanItem = query
-              .replaceAll(simMoneyMatch.group(0) ?? '', '')
+              .replaceAll(simAmount.matched, '')
               .replaceAll(RegExp(r'\bdá para comprar\b', caseSensitive: false), '')
               .replaceAll(RegExp(r'\bda pra comprar\b', caseSensitive: false), '')
               .replaceAll(RegExp(r'\bposso comprar\b', caseSensitive: false), '')
@@ -373,11 +407,10 @@ class AssistantInterpreterService {
     // C. AÇÃO: REGISTRAR APORTE NO CAIXA DA CASA
     // -------------------------------------------------------------------------
     if (lower.contains('aporte') || lower.contains('depositar no caixa') || lower.contains('depositei no caixa')) {
-      final moneyMatch = RegExp(r'(?:r\$\s*|por\s+|de\s+|valor\s+)?(\d+(?:[.,]\d{1,2})?)\s*(?:reais|real)?', caseSensitive: false).firstMatch(query);
-      if (moneyMatch != null) {
-        final valStr = moneyMatch.group(1) ?? '0';
-        final parsedMoney = Money.parse(valStr.replaceAll(',', '.'));
-        if (parsedMoney.cents > 0) {
+      final contribution = extractAmount(query);
+      if (contribution != null && (!strict || (contribution.count == 1 && !isQuestion))) {
+        final parsedMoney = Money(contribution.cents);
+        {
           final paymentMethods = await financeRepository.getPaymentMethods();
           final matchedPm = _matchPaymentMethod(lower, paymentMethods);
 
@@ -408,18 +441,9 @@ class AssistantInterpreterService {
       }
     }
 
-    // Consultas Financeiras
-    if (lower.contains('saldo') || lower.contains('fôlego') || lower.contains('quanto sobrou') || lower.contains('caixa')) {
-      return _queryFinancialSummary(cycle);
-    }
-
-    // Empréstimos e Dívidas P2P
-    if (lower.contains('deve') || lower.contains('dívida') || lower.contains('emprestimo') || lower.contains('empréstimo') || lower.contains('p2p')) {
-      return _queryP2PBalances(activeMemberId);
-    }
-
     // Ação: Adicionar Item na Lista de Compras
-    if (lower.startsWith('adiciona ') || lower.startsWith('adicionar ') || lower.startsWith('compra ') || lower.startsWith('comprar ')) {
+    if ((lower.startsWith('adiciona ') || lower.startsWith('adicionar ') || lower.startsWith('compra ') || lower.startsWith('comprar ')) &&
+        !_calendarWords.hasMatch(lower)) {
       String itemText = lower
           .replaceAll('adicionar ', '')
           .replaceAll('adiciona ', '')
@@ -455,11 +479,6 @@ class AssistantInterpreterService {
       }
     }
 
-    // Consulta de Compras
-    if (lower.contains('lista') || lower.contains('compras') || lower.contains('o que falta') || lower.contains('mercado')) {
-      return _queryShoppingList();
-    }
-
     // Ação: Registrar Despesa por Linguagem Natural
     final isExpenseVerb = lower.contains('cadastr') ||
         lower.contains('lança') ||
@@ -470,23 +489,29 @@ class AssistantInterpreterService {
         lower.contains('pagar') ||
         lower.contains('despesa');
 
-    final moneyRegex = RegExp(
-      r'(?:r\$\s*|por\s+|de\s+|valor\s+)?(\d+(?:[.,]\d{1,2})?)\s*(?:reais|real)?',
-      caseSensitive: false,
-    );
+    // No modo estrito, só a ordem direta ("gastei 50 no mercado"); pergunta e
+    // "pagar"/"despesa" soltos ("qual a maior despesa de 2026?") ficam com a IA
+    final isDirectExpense = !isQuestion &&
+        (lower.contains('cadastr') ||
+            lower.contains('lança') ||
+            lower.contains('lanca') ||
+            lower.contains('gastei') ||
+            lower.contains('comprei') ||
+            lower.contains('paguei'));
 
-    if (isExpenseVerb) {
-      final match = moneyRegex.firstMatch(query);
-      if (match != null) {
-        final valStr = match.group(1) ?? '0';
-        final parsedMoney = Money.parse(valStr.replaceAll(',', '.'));
-        if (parsedMoney.cents > 0) {
+    // Pergunta nunca vira lançamento ("qual a maior despesa de 2026?")
+    if ((strict ? isDirectExpense : isExpenseVerb) && !isQuestion) {
+      final amount = extractAmount(query);
+      // No modo estrito, mais de um valor na frase (ex.: duas contas) fica com a IA
+      if (amount != null && (!strict || amount.count == 1)) {
+        final parsedMoney = Money(amount.cents);
+        {
           final paymentMethods = await financeRepository.getPaymentMethods();
           final matchedPm = _matchPaymentMethod(lower, paymentMethods);
 
           // Limpa o título da despesa
           String title = query;
-          final matchedText = match.group(0) ?? '';
+          final matchedText = amount.matched;
           if (matchedText.isNotEmpty) {
             title = title.replaceAll(matchedText, '');
           }
@@ -578,6 +603,24 @@ class AssistantInterpreterService {
           );
         }
       }
+    }
+
+    // Daqui para baixo só consultas por palavra solta: a IA entende melhor
+    if (strict) return null;
+
+    // Consultas Financeiras
+    if (lower.contains('saldo') || lower.contains('fôlego') || lower.contains('quanto sobrou') || lower.contains('caixa')) {
+      return _queryFinancialSummary(cycle);
+    }
+
+    // Empréstimos e Dívidas P2P
+    if (lower.contains('deve') || lower.contains('dívida') || lower.contains('emprestimo') || lower.contains('empréstimo') || lower.contains('p2p')) {
+      return _queryP2PBalances(activeMemberId);
+    }
+
+    // Consulta de Compras
+    if (lower.contains('lista') || lower.contains('compras') || lower.contains('o que falta') || lower.contains('mercado')) {
+      return _queryShoppingList();
     }
 
     // Consultas de Agenda e Tarefas
@@ -718,7 +761,7 @@ class AssistantInterpreterService {
       if ((clean.contains('nubank') && pmName.contains('nubank')) ||
           (clean.contains('itau') && pmName.contains('itau')) ||
           (clean.contains('itaú') && pmName.contains('itau')) ||
-          (clean.contains('vr') && (pmName.contains('vr') || pm.isBenefit)) ||
+          (RegExp(r'\bvr\b').hasMatch(clean) && (pmName.contains('vr') || pm.isBenefit)) ||
           (clean.contains('refeição') && (pmName.contains('refeição') || pm.isBenefit)) ||
           (clean.contains('vale refeicao') && (pmName.contains('refeição') || pm.isBenefit)) ||
           (clean.contains('caixa') && pmName.contains('caixa')) ||
