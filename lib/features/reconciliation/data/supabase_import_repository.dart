@@ -64,7 +64,7 @@ Map<String, dynamic> importPayload(
       if (session.invoiceDueDate != null) 'invoice_due_date': _dateOnly(session.invoiceDueDate!),
       if (isUuid(session.payerMemberId)) 'payer_id': session.payerMemberId,
       'total_cents': session.totals.file.cents,
-      // As compras que já vieram na prévia também são gravadas (0130)
+      // As compras que já vieram na prévia também são gravadas (0135)
       'records_already_imported': true,
     },
     'expenses': [
@@ -401,7 +401,7 @@ class SupabaseImportRepository implements ImportRepository {
             .inFilter('batch_id', payerOf.keys.toList())
             .inFilter('kind', ['purchase', 'refund'])
             // Cópia da prévia tirada na conferência da fatura fechada e
-            // compra que a fatura fechada só registrou por já ter vindo (0130)
+            // compra que a fatura fechada só registrou por já ter vindo (0135)
             .isFilter('superseded_at', null)
             .eq('already_imported', false);
         // Na ordem das importações, para a mais antiga ficar com a linha repetida
