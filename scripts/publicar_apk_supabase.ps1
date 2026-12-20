@@ -24,7 +24,7 @@ if ($Build -or !(Test-Path $ApkPath)) {
   # Sem android\key.properties o build para em vez de assinar com a chave de debug
   # (ver Documentacao\assinatura_android.md)
   $env:OMNILAR_REQUIRE_RELEASE_SIGNING = "true"
-  flutter build apk --release --split-per-abi --dart-define=SENTRY_DSN=$env:SENTRY_DSN
+  flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols --dart-define=SENTRY_DSN=$env:SENTRY_DSN
   if ($LASTEXITCODE -ne 0) {
     Write-Error "Falha ao compilar o APK."
     exit 1

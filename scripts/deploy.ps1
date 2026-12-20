@@ -23,7 +23,7 @@ flutter analyze --no-fatal-infos
 Write-Host "`n[2/5] Compilando APK Release Android (--split-per-abi)..." -ForegroundColor Cyan
 # Sentry só liga se a variável de ambiente SENTRY_DSN estiver definida
 $SentryDsn = $env:SENTRY_DSN
-flutter build apk --release --split-per-abi --dart-define=SENTRY_DSN=$SentryDsn
+flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols --dart-define=SENTRY_DSN=$SentryDsn
 
 $ApkSource = "build\app\outputs\flutter-apk\app-arm64-v8a-release.apk"
 if (!(Test-Path $ApkSource)) {

@@ -148,8 +148,11 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
       - name: Build APK Release
-        # Sentry desligado enquanto a variável SENTRY_DSN do repositório estiver vazia
-        run: flutter build apk --release --target-platform android-arm64 --dart-define=SENTRY_DSN=${{ vars.SENTRY_DSN }} --dart-define=BUILD_SHA=${{ github.sha }}
+        # Sentry desligado enquanto a variável SENTRY_DSN do repositório estiver vazia.
+        # Ofuscação e símbolos separados deixam o APK com folga abaixo do limite de 50 MB do
+        # Supabase Storage (em 19/12/2026 ele chegou a 51 MB e o upload falhou).
+        # Os símbolos ficam em build/symbols: vão para o Sentry e para o artefato do GitHub.
+        run: flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols --dart-define=SENTRY_DSN=${{ vars.SENTRY_DSN }} --dart-define=BUILD_SHA=${{ github.sha }}
         env:
           OMNILAR_REQUIRE_RELEASE_SIGNING: 'true'
           OMNILAR_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -171,9 +174,38 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/omnilar-release.jks"
 
+      - name: Upload Debug Symbols
+        # Sem os símbolos, os erros do app no Sentry aparecem ofuscados. Guardados aqui
+        # sempre; enviados ao Sentry quando os secrets SENTRY_AUTH_TOKEN, SENTRY_ORG e
+        # SENTRY_PROJECT existem.
+        uses: actions/upload-artifact@v4
+        with:
+          name: OmniLar-Android-debug-symbols
+          path: build/symbols
+          retention-days: 90
+
+      - name: Send Debug Symbols to Sentry
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ] || [ -z "$SENTRY_ORG" ] || [ -z "$SENTRY_PROJECT" ]; then
+            echo "::warning title=Símbolos fora do Sentry::Adicione SENTRY_AUTH_TOKEN, SENTRY_ORG e SENTRY_PROJECT em Settings > Secrets and variables > Actions para ler os erros do APK no Sentry. Os símbolos estão no artefato OmniLar-Android-debug-symbols."
+            exit 0
+          fi
+          curl -sL https://sentry.io/get-cli/ | bash
+          sentry-cli debug-files upload --include-sources -o "$SENTRY_ORG" -p "$SENTRY_PROJECT" build/symbols || \
+            echo "::warning title=Símbolos fora do Sentry::O envio dos símbolos falhou; eles estão no artefato OmniLar-Android-debug-symbols."
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+
       - name: Upload APK to Supabase Storage
         # O bucket 'releases' nao aceita escrita publica (0114): o upload exige a service_role
         run: |
+          SIZE=$(stat -c %s build/app/outputs/flutter-apk/app-release.apk)
+          if [ "$SIZE" -gt 52428800 ]; then
+            echo "::error title=APK acima de 50 MB::O APK tem $SIZE bytes e o Supabase Storage aceita até 52428800. O APK está no artefato do GitHub."
+            exit 1
+          fi
           if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
             echo "::error title=Secret ausente::Adicione SUPABASE_SERVICE_ROLE_KEY em Settings > Secrets and variables > Actions para publicar o APK."
             exit 1
@@ -191,6 +223,8 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
       - name: Upload APK Artifact to GitHub
+        # Sobe mesmo se o envio ao Supabase falhar, para o APK não se perder
+        if: always() && hashFiles('build/app/outputs/flutter-apk/app-release.apk') != ''
         uses: actions/upload-artifact@v4
         with:
           name: OmniLar-Android-release-APK
