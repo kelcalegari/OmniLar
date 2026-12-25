@@ -19,7 +19,7 @@ const _card = PaymentMethod(
 
 const _members = [
   HouseMember(id: 'kelvynn', name: 'Kelvynn', defaultSplitPercent: 60),
-  HouseMember(id: 'cristiano', name: 'Cristiano', defaultSplitPercent: 40),
+  HouseMember(id: 'caio', name: 'Caio', defaultSplitPercent: 40),
 ];
 
 ImportedStatementLine _line(String id, int day, String description, int cents,
@@ -42,7 +42,7 @@ HouseExpense _expense(String id, String title, int cents, DateTime date, {DateTi
       categoryId: 'cat',
       paidByMemberId: 'kelvynn',
       paymentMethodId: _card.id,
-      splitRule: const SplitRule.percentage({'kelvynn': 60, 'cristiano': 40}),
+      splitRule: const SplitRule.percentage({'kelvynn': 60, 'caio': 40}),
       status: ExpenseStatus.pending,
       settledAt: settledAt,
     );

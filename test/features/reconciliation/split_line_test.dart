@@ -26,7 +26,7 @@ const _card = PaymentMethod(
 
 const _members = [
   HouseMember(id: 'kelvynn', name: 'Kelvynn', defaultSplitPercent: 60),
-  HouseMember(id: 'cristiano', name: 'Cristiano', defaultSplitPercent: 40),
+  HouseMember(id: 'caio', name: 'Caio', defaultSplitPercent: 40),
 ];
 
 ImportSession _session() => ImportSession.start(
@@ -76,7 +76,7 @@ void main() {
       expect(session.partsOf('line_0').map((l) => l.amount.cents), [18000, 7000, 5000]);
 
       session = session
-          .withLine(session.lines[1].copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'cristiano'))
+          .withLine(session.lines[1].copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'caio'))
           .withLine(session.lines[2].copyWith(destination: LineDestination.cardOwnerPersonal));
       expect(session.totals.house.cents, 18000 + 2500);
       expect(session.totals.loans.cents, 7000);

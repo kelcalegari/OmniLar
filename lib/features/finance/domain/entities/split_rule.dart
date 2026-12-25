@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:equatable/equatable.dart';
 import '../../../../core/domain/value_objects/money.dart';
 
@@ -45,9 +47,17 @@ class SplitRule extends Equatable {
 
       case SplitType.fixed:
         if (fixedAmounts != null && fixedAmounts!.isNotEmpty) {
-          for (final id in memberIds) {
-            allocations[id] = fixedAmounts![id] ?? const Money.zero();
-          }
+          final fixedCents = [
+            for (final id in memberIds) math.max(0, fixedAmounts![id]?.cents ?? 0),
+          ];
+          final fixedTotal = fixedCents.fold<int>(0, (acc, c) => acc + c);
+          // Valores que não somam o total (alguém saiu ou o valor mudou) valem
+          // como proporção: ninguém fica com menos nem a mais do que a conta
+          allocations.addAll(
+            fixedTotal == totalAmount.cents || fixedTotal == 0
+                ? {for (int i = 0; i < memberIds.length; i++) memberIds[i]: Money(fixedCents[i])}
+                : _allocateByWeights(totalAmount, memberIds, fixedCents),
+          );
         } else {
           // Fallback para divisão igualitária
           final parts = totalAmount.splitEqually(memberIds.length);
@@ -59,7 +69,15 @@ class SplitRule extends Equatable {
 
       case SplitType.percentage:
         if (percentages != null && percentages!.isNotEmpty) {
-          allocations.addAll(_allocateByWeights(totalAmount, memberIds));
+          allocations.addAll(_allocateByWeights(
+            totalAmount,
+            memberIds,
+            // Pesos inteiros (centésimos de ponto percentual) para a conta ser exata
+            [
+              for (final id in memberIds)
+                (percentages![id] ?? 0.0) > 0 ? (percentages![id]! * 10000).round() : 0,
+            ],
+          ));
         } else {
           final parts = totalAmount.splitEqually(memberIds.length);
           for (int i = 0; i < memberIds.length; i++) {
@@ -72,17 +90,16 @@ class SplitRule extends Equatable {
     return allocations;
   }
 
-  /// Reparte [totalAmount] na proporção dos percentuais: eles são normalizados
+  /// Reparte [totalAmount] na proporção dos pesos: eles são normalizados
   /// pela própria soma (35/65/50 vira 35/150, 65/150 e 50/150), então ninguém
   /// "absorve o resto" por estar no fim da lista. Os centavos que sobram do
   /// arredondamento vão para quem ficou com a maior fração; só em empate exato
   /// vale a ordem da lista.
-  Map<String, Money> _allocateByWeights(Money totalAmount, List<String> memberIds) {
-    // Pesos inteiros (centésimos de ponto percentual) para a conta ser exata.
-    final weights = [
-      for (final id in memberIds)
-        (percentages![id] ?? 0.0) > 0 ? (percentages![id]! * 10000).round() : 0,
-    ];
+  Map<String, Money> _allocateByWeights(
+    Money totalAmount,
+    List<String> memberIds,
+    List<int> weights,
+  ) {
     final totalWeight = weights.fold<int>(0, (acc, w) => acc + w);
 
     if (totalWeight <= 0) {

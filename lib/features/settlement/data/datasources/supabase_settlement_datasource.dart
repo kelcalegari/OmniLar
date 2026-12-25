@@ -16,6 +16,8 @@ import '../../domain/entities/settlement_summary.dart';
 import '../../domain/entities/super_pix_transfer.dart';
 import '../../domain/entities/transfer_settlement_resolution.dart';
 import '../../../auth/domain/entities/house.dart';
+import '../../../finance/domain/entities/house_member.dart';
+import '../../domain/services/departed_members.dart';
 import '../../domain/services/global_clearing_engine.dart';
 import '../../domain/services/settlement_shortfall.dart';
 import 'settlement_datasource.dart';
@@ -171,6 +173,7 @@ class SupabaseSettlementDataSource implements SettlementDataSource {
         );
       }
     } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
       // Continua para apuração dinâmica
     }
 
@@ -183,7 +186,9 @@ class SupabaseSettlementDataSource implements SettlementDataSource {
         'settlement_data_version',
         params: {'p_house_id': _houseId},
       ) as String?;
-    } catch (_) {}
+    } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
+    }
 
     final members = await financeDataSource.getMembers();
     final categories = await financeDataSource.getCategories();
@@ -228,7 +233,16 @@ class SupabaseSettlementDataSource implements SettlementDataSource {
     final settings = await financeDataSource.getHouseSettings();
     final summary = engine.computeSettlement(
       cycle: cycle,
-      members: members,
+      members: [
+        ...members,
+        ...departedMembersToSettle(
+          departed: await _departedMembers(members),
+          cycle: cycle,
+          expenses: expenses,
+          contributions: contributions,
+          loans: loans,
+        ),
+      ],
       expenses: expenses,
       contributions: contributions,
       loans: loans,
@@ -380,9 +394,10 @@ class SupabaseSettlementDataSource implements SettlementDataSource {
 
     // 4. Parcelas P2P cobradas neste fechamento (mesma regra do motor)
     final loans = await p2pDataSource.getLoans();
+    final settledMemberIds = {for (final b in summary.memberBalances) b.memberId};
     final installmentPayments = [
       for (final loan in loans)
-        for (final inst in loan.installmentsChargedIn(cycle))
+        if (canChargeLoan(loan, settledMemberIds)) for (final inst in loan.installmentsChargedIn(cycle))
           if (_isUuid(inst.id) && inst.remainingAmount.cents > 0)
             {
               'installment_id': inst.id,
@@ -602,6 +617,36 @@ class SupabaseSettlementDataSource implements SettlementDataSource {
     }
   }
 
+  /// Quem já morou na casa e saiu, para acertar o que ficou pendente.
+  Future<List<HouseMember>> _departedMembers(List<HouseMember> current) async {
+    final currentIds = {for (final m in current) m.id};
+    try {
+      final rows = await OfflineSnapshot.instance.rows(
+        'departed_members_$_houseId',
+        () async => await client
+            .from('house_members')
+            .select('user_id, left_at, profile:profiles(full_name, avatar_url, pix_key)')
+            .eq('house_id', _houseId)
+            .not('left_at', 'is', null),
+      );
+      return [
+        for (final r in rows)
+          if (!currentIds.contains(r['user_id']))
+            HouseMember(
+              id: r['user_id'] as String,
+              name: (r['profile'] as Map?)?['full_name'] as String? ?? 'Ex-morador',
+              avatarUrl: (r['profile'] as Map?)?['avatar_url'] as String?,
+              pixKey: (r['profile'] as Map?)?['pix_key'] as String?,
+              defaultSplitPercent: 0,
+              leftAt: DateTime.parse(r['left_at'] as String).toLocal(),
+            ),
+      ];
+    } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
+      return const [];
+    }
+  }
+
   /// Empréstimos com o Caixa baixados antes do fechamento com o aporte deste
   /// ciclo (0127), somados por quem pagou.
   Future<Map<String, Money>> _loanPaymentsFromContributions(FinancialCycle cycle) async {
@@ -622,6 +667,7 @@ class SupabaseSettlementDataSource implements SettlementDataSource {
       }
       return {for (final e in totals.entries) e.key: Money(e.value)};
     } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
       // Sem a coluna (banco antes da 0127): nenhuma baixa pelo aporte
       return const {};
     }

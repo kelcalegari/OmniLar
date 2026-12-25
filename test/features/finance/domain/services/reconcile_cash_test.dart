@@ -24,8 +24,8 @@ void main() {
         defaultSplitPercent: 50.0,
       ),
       HouseMember(
-        id: 'member_cristiano',
-        name: 'Cristiano',
+        id: 'member_caio',
+        name: 'Caio',
         defaultSplitPercent: 50.0,
       ),
     ];
@@ -47,7 +47,7 @@ void main() {
         paidByMemberId: 'member_kelvynn',
         paymentMethodId: 'pm_caixa',
         status: ExpenseStatus.paid,
-        splitRule: const SplitRule.percentage({'member_kelvynn': 50.0, 'member_cristiano': 50.0}),
+        splitRule: const SplitRule.percentage({'member_kelvynn': 50.0, 'member_caio': 50.0}),
         notes: '[sem_rateio] Conciliacao com saldo bancario',
       );
 
@@ -85,9 +85,9 @@ void main() {
       // O total de despesas da casa a serem rateadas entre os moradores deve ser ZERO!
       expect(settlement.totalHouseExpenses, equals(const Money.zero()));
       final kelvynn = settlement.memberBalances.firstWhere((b) => b.memberId == 'member_kelvynn');
-      final cristiano = settlement.memberBalances.firstWhere((b) => b.memberId == 'member_cristiano');
+      final caio = settlement.memberBalances.firstWhere((b) => b.memberId == 'member_caio');
       expect(kelvynn.netBalance, equals(const Money.zero()));
-      expect(cristiano.netBalance, equals(const Money.zero()));
+      expect(caio.netBalance, equals(const Money.zero()));
     });
 
     test('Modo Ratear no Ciclo: Despesa de ajuste é rateada entre os moradores no Fechamento', () {
@@ -100,7 +100,7 @@ void main() {
         paidByMemberId: 'member_kelvynn',
         paymentMethodId: 'pm_caixa',
         status: ExpenseStatus.paid,
-        splitRule: const SplitRule.percentage({'member_kelvynn': 50.0, 'member_cristiano': 50.0}),
+        splitRule: const SplitRule.percentage({'member_kelvynn': 50.0, 'member_caio': 50.0}),
         notes: 'Ajuste rateado com todos', // Sem a tag [sem_rateio]
       );
 
@@ -118,9 +118,9 @@ void main() {
       // Agora o total é considerado despesa da casa e rateado 50/50 (R$ 100 cada)
       expect(settlement.totalHouseExpenses, equals(const Money(20000)));
       final kelvynn = settlement.memberBalances.firstWhere((b) => b.memberId == 'member_kelvynn');
-      final cristiano = settlement.memberBalances.firstWhere((b) => b.memberId == 'member_cristiano');
+      final caio = settlement.memberBalances.firstWhere((b) => b.memberId == 'member_caio');
       expect(kelvynn.contributionDue, equals(const Money(10000)));
-      expect(cristiano.contributionDue, equals(const Money(10000)));
+      expect(caio.contributionDue, equals(const Money(10000)));
     });
   });
 }

@@ -52,6 +52,18 @@ void main() {
     expect(snapshot.showingSince.value, isNull);
   });
 
+  test('requireServer não aceita a cópia guardada', () async {
+    await snapshot.rows('items', () async => [{'id': '1'}]);
+    await settle();
+    expect(snapshot.isServerRequired, isFalse);
+    await expectLater(
+      snapshot.requireServer(() => snapshot.rows('items', () async => throw Exception('sem rede'))),
+      throwsException,
+    );
+    final fresh = await snapshot.requireServer(() => snapshot.rows('items', () async => [{'id': '2'}]));
+    expect(fresh.single['id'], '2');
+  });
+
   test('Sem cópia e sem rede, o erro segue adiante', () async {
     expect(() => snapshot.rows('nada', () async => throw Exception('sem rede')), throwsException);
   });

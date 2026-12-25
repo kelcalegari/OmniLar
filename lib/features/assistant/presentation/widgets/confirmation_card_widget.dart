@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/domain/value_objects/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/app_haptics.dart';
 import 'package:omni_lar/features/assistant/domain/entities/assistant_message.dart';
@@ -110,9 +111,8 @@ class ConfirmationCardWidget extends StatelessWidget {
                 }
 
                 if (initialCents != null) {
-                  final rawAmount = amountController.text.replaceAll(',', '.').trim();
-                  final parsedVal = double.tryParse(rawAmount) ?? (initialCents / 100);
-                  updatedArgs['cents'] = (parsedVal * 100).round();
+                  final typedCents = Money.parse(amountController.text).cents;
+                  updatedArgs['cents'] = typedCents > 0 ? typedCents : initialCents;
                 }
 
                 if (pmController.text.trim().isNotEmpty) {

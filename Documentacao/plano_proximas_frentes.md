@@ -143,7 +143,7 @@ O cálculo do fechamento no banco fica de fora (adiado por decisão do dono, em 
 |---|---|---|---|
 | 11.1 | O que fazer com o lembrete | **c)** ⭐ Marca "Pix enviado", sem mexer na conta: a transferência continua confirmada no fechamento, e ganha só a coluna `pix_sent_at`. Quem paga toca em "Já mandei o Pix" na lista do Super Pix (quem recebe também pode marcar "Recebi"). O lembrete sai em 2, 5 e 8 dias só para quem ainda não marcou | **a)** Apagar o lembrete e a regra (`transfer_pending` e `transfer_confirmed`), já que o fechamento registra o pagamento; **b)** a transferência nasce pendente e só conta como paga depois de confirmada (mexe na conta do fechamento e contradiz a decisão "não marcado = pago") |
 | 11.2 | Quem pode marcar | **a)** ⭐ Quem paga ("Já mandei") e quem recebe ("Recebi"); o primeiro que marcar encerra os lembretes | b) Só quem recebe |
-| 11.3 | Aviso para quem recebe | **a)** ⭐ Quando quem paga marca "Já mandei", quem recebe ganha um aviso informativo ("Cristiano mandou o Pix de R$ 420,00") | b) Sem aviso |
+| 11.3 | Aviso para quem recebe | **a)** ⭐ Quando quem paga marca "Já mandei", quem recebe ganha um aviso informativo ("Caio mandou o Pix de R$ 420,00") | b) Sem aviso |
 
 **Como fazer (c):** migration com `settlement_transfers.pix_sent_at`, uma função `mark_settlement_transfer_sent` (só quem paga ou quem recebe), o agendador passando a filtrar `pix_sent_at is null` e o aviso da 11.3; no app, o botão na lista do Super Pix do ciclo fechado e o selo "Pix enviado".
 

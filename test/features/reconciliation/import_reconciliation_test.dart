@@ -39,7 +39,7 @@ const _account = PaymentMethod(
 
 const _members = [
   HouseMember(id: 'kelvynn', name: 'Kelvynn Calegari', defaultSplitPercent: 60),
-  HouseMember(id: 'cristiano', name: 'Cristiano', defaultSplitPercent: 40),
+  HouseMember(id: 'caio', name: 'Caio', defaultSplitPercent: 40),
 ];
 
 const _categories = [
@@ -85,7 +85,7 @@ HouseExpense _expense(
   DateTime? settledAt,
   SplitRule splitRule = const SplitRule.percentage({
     'kelvynn': 60,
-    'cristiano': 40,
+    'caio': 40,
   }),
 }) => HouseExpense(
   id: id,
@@ -256,7 +256,7 @@ date,title,amount
         const bankOfx = '''
 <OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>
 <STMTTRN><DTPOSTED>20261003<TRNAMT>-89.90<MEMO>PIX ENVIADO PADARIA</STMTTRN>
-<STMTTRN><DTPOSTED>20261004<TRNAMT>200.00<MEMO>PIX RECEBIDO CRISTIANO</STMTTRN>
+<STMTTRN><DTPOSTED>20261004<TRNAMT>200.00<MEMO>PIX RECEBIDO CAIO</STMTTRN>
 <STMTTRN><DTPOSTED>20261009<TRNAMT>-1482.40<MEMO>PAGTO FATURA NUBANK</STMTTRN>
 </BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>
 ''';
@@ -480,7 +480,7 @@ date,title,amount
             .withLine(
               lines[3].copyWith(
                 destination: LineDestination.splitP2P,
-                assignedMemberId: 'cristiano',
+                assignedMemberId: 'caio',
               ),
             )
             .withLine(
@@ -515,7 +515,7 @@ date,title,amount
         expect(plan.invoicePayment, isNull);
         expect(enel.splitRule.percentages, {
           'kelvynn': 60.0,
-          'cristiano': 40.0,
+          'caio': 40.0,
         });
 
         // O histórico guarda o que cada linha virou
@@ -542,7 +542,7 @@ date,title,amount
         final loan = plan.loans.single;
         expect(loan.totalAmount.cents, 32000);
         expect(loan.lenderMemberId, 'kelvynn');
-        expect(loan.borrowerMemberId, 'cristiano');
+        expect(loan.borrowerMemberId, 'caio');
         expect(loan.firstDueDate, DateTime(2026, 11, 10));
         expect(loan.description, contains('Farm Rio'));
 
@@ -631,7 +631,7 @@ date,title,amount
           ),
           HouseMember(
             id: '44444444-4444-4444-8444-444444444444',
-            name: 'Cristiano',
+            name: 'Caio',
             defaultSplitPercent: 40,
           ),
         ];
@@ -739,13 +739,13 @@ date,title,amount
         session = session.withLine(
           lines[3].copyWith(
             destination: LineDestination.splitP2P,
-            assignedMemberId: 'cristiano',
+            assignedMemberId: 'caio',
           ),
         );
         expect(session.blockers, isEmpty);
 
         // Trocar quem paga para o devedor desfaz a escolha
-        expect(session.withPayer('cristiano').blockers, hasLength(1));
+        expect(session.withPayer('caio').blockers, hasLength(1));
       },
     );
 
@@ -768,7 +768,7 @@ date,title,amount
             DateTime(2026, 10, 5),
             splitRule: const SplitRule.fixed({
               'kelvynn': Money(7000),
-              'cristiano': Money(7000),
+              'caio': Money(7000),
             }),
           ),
         ];
@@ -1020,12 +1020,12 @@ date,title,amount
           {'a', 'b'},
           (line) => line.copyWith(
             destination: LineDestination.splitP2P,
-            assignedMemberId: 'cristiano',
+            assignedMemberId: 'caio',
           ),
         );
 
         expect(updated.lines[0].destination, LineDestination.splitP2P);
-        expect(updated.lines[1].assignedMemberId, 'cristiano');
+        expect(updated.lines[1].assignedMemberId, 'caio');
         expect(updated.lines[2].destination, LineDestination.house);
         expect(updated.totals.loans.cents, 33000);
       },
@@ -1059,10 +1059,10 @@ date,title,amount
     ];
     final loan = P2PLoan(
       id: 'loan1',
-      title: 'Nubank (venc. 10/11) — Cristiano',
+      title: 'Nubank (venc. 10/11) — Caio',
       totalAmount: const Money(32000),
       lenderMemberId: 'kelvynn',
-      borrowerMemberId: 'cristiano',
+      borrowerMemberId: 'caio',
       installmentsCount: 1,
       createdAt: DateTime(2026, 10, 30),
       firstDueDate: DateTime(2026, 11, 10),
@@ -1088,7 +1088,7 @@ date,title,amount
       _line(
         'pix',
         DateTime(2026, 11, 8),
-        'PIX RECEBIDO CRISTIANO SILVA',
+        'PIX RECEBIDO CAIO SILVA',
         32000,
         kind: StatementLineKind.income,
       ),
@@ -1139,9 +1139,9 @@ date,title,amount
             .where((o) => o.type == ExtraActionType.contribution)
             .toList();
 
-        expect(contributions.map((o) => o.memberId), ['kelvynn', 'cristiano']);
+        expect(contributions.map((o) => o.memberId), ['kelvynn', 'caio']);
         expect(
-          contributions.firstWhere((o) => o.memberId == 'cristiano').suggested,
+          contributions.firstWhere((o) => o.memberId == 'caio').suggested,
           isTrue,
         );
         expect(
@@ -1230,7 +1230,7 @@ date,title,amount
               {'a', 'b'},
               (l) => l.copyWith(
                 destination: LineDestination.splitP2P,
-                assignedMemberId: 'cristiano',
+                assignedMemberId: 'caio',
               ),
             )
             .withLine(lines[2].copyWith(categoryId: 'cat_contas'))
@@ -1245,7 +1245,7 @@ date,title,amount
 
         expect(rules.keys.toSet(), {'posto ipiranga', 'enel energia'});
         expect(rules['posto ipiranga']!.destination, LineDestination.splitP2P);
-        expect(rules['posto ipiranga']!.assignedMemberId, 'cristiano');
+        expect(rules['posto ipiranga']!.assignedMemberId, 'caio');
         expect(rules['posto ipiranga']!.merchantName, 'Posto Ipiranga');
         expect(rules['enel energia']!.categoryId, 'cat_contas');
       },
@@ -1259,7 +1259,7 @@ date,title,amount
             matchKey: 'posto ipiranga',
             merchantName: 'Posto Ipiranga',
             destination: LineDestination.splitP2P,
-            assignedMemberId: 'cristiano',
+            assignedMemberId: 'caio',
           ),
           ImportRule(
             matchKey: 'enel energia',
@@ -1276,25 +1276,25 @@ date,title,amount
 
         final session = start().withRules(
           rules,
-          memberIds: {'kelvynn', 'cristiano'},
+          memberIds: {'kelvynn', 'caio'},
           categoryIds: {'cat_contas', 'cat_mercado'},
         );
         expect(session.lines[0].destination, LineDestination.splitP2P);
-        expect(session.lines[1].assignedMemberId, 'cristiano');
+        expect(session.lines[1].assignedMemberId, 'caio');
         expect(session.lines[2].categoryId, 'cat_contas');
         expect(session.lines[3].destination, LineDestination.cardOwnerPersonal);
         expect(session.lines[4].destination, LineDestination.house);
         expect(session.ruledLineIds, {'a', 'b', 'c', 'd'});
         expect(session.blockers, isEmpty);
 
-        final withoutCristiano = start().withRules(
+        final withoutCaio = start().withRules(
           rules,
           memberIds: {'kelvynn'},
           categoryIds: const {},
         );
-        expect(withoutCristiano.lines[0].destination, LineDestination.house);
-        expect(withoutCristiano.lines[0].assignedMemberId, isNull);
-        expect(withoutCristiano.lines[2].categoryId, isNull);
+        expect(withoutCaio.lines[0].destination, LineDestination.house);
+        expect(withoutCaio.lines[0].assignedMemberId, isNull);
+        expect(withoutCaio.lines[2].categoryId, isNull);
       },
     );
   });

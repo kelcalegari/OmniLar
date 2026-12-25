@@ -160,12 +160,16 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
         );
       }).toList();
     } catch (e) {
+      if (OfflineSnapshot.instance.isServerRequired) {
+        throw ServerFailure('Erro ao buscar membros da casa: $e');
+      }
       // Fallback resiliente caso default_split_percent ou profile embed falhem no schema cache
       try {
         final rows = await client
             .from('house_members')
             .select('id, user_id, role')
-            .eq('house_id', _houseId);
+            .eq('house_id', _houseId)
+            .filter('left_at', 'is', null);
 
         final userIds = rows.map((r) => r['user_id'] as String).toList();
         final profiles = userIds.isNotEmpty
@@ -185,7 +189,8 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
             name: name,
             avatarUrl: avatar,
             role: role,
-            defaultSplitPercent: 50.0,
+            // Sem os percentuais, partes iguais
+            defaultSplitPercent: 100 / rows.length,
             pixKey: profile?['pix_key'] as String?,
           );
         }).toList();
@@ -426,6 +431,7 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
     try {
       return HouseInflow.total(await getHouseInflowsForCycle(cycle));
     } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
       return const Money.zero();
     }
   }
@@ -442,6 +448,7 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
       });
       return Money((cents as num?)?.toInt() ?? 0);
     } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
       return const Money.zero();
     }
   }
@@ -465,6 +472,7 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
       );
       return Money(rows.fold<int>(0, (acc, r) => acc + ((r['amount_cents'] as num?)?.toInt() ?? 0)));
     } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
       return const Money.zero();
     }
   }
@@ -486,6 +494,7 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
       );
       return Money(rows.fold<int>(0, (acc, r) => acc + ((r['total_amount_cents'] as num?)?.toInt() ?? 0)));
     } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
       return const Money.zero();
     }
   }
@@ -516,7 +525,9 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
         return initial.rolledSurplusFor(cycle, hasPreviousSettlement: false);
       }
       rolledCents = (row['surplus_rolled_cents'] as num?)?.toInt() ?? 0;
-    } catch (_) {}
+    } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
+    }
     return Money(rolledCents);
   }
 
@@ -593,6 +604,7 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
       }
       return {for (final e in cents.entries) e.key: Money(e.value)};
     } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
       return const {};
     }
   }
@@ -602,7 +614,10 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
     final rolledFuture = _rolledSurplus(cycle);
     final loansRepaidFuture = _houseLoansRepaidToCycle(cycle);
     final byVaultFuture = _vaultReturnsByVault(cycle);
-    final vaultsFuture = getSavingsVaults().catchError((_) => <SavingsVault>[]);
+    final vaultsFuture = getSavingsVaults().catchError((Object e) {
+      if (OfflineSnapshot.instance.isServerRequired) throw e;
+      return <SavingsVault>[];
+    });
     final thirdPartyFuture = _houseInflowsTotal(cycle);
     await Future.wait<void>([rolledFuture, loansRepaidFuture, byVaultFuture, vaultsFuture, thirdPartyFuture]);
     return OpeningInflows(
@@ -859,8 +874,15 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
     }
   }
 
-  /// Substitui as regras de rateio gravadas para a despesa.
+  /// Substitui as regras de rateio gravadas para a despesa. Sem mudança nelas,
+  /// não regrava: despesa de ciclo fechado aceita trocar o título, não o rateio.
   Future<void> _syncSplitRules(String expenseId, HouseExpense expense) async {
+    final saved = await client
+        .from('split_rules')
+        .select('member_id, percentage_basis_points, fixed_amount_cents, calculated_cents')
+        .eq('expense_id', expenseId);
+    if (sameSplitRules(saved, splitRuleRows(expense))) return;
+
     await client.from('split_rules').delete().eq('expense_id', expenseId);
 
     final rows = [
@@ -1784,6 +1806,7 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
       );
       return HouseSettings.fromJson(row);
     } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
       // Colunas da 0091 ainda não aplicadas no banco: valem os padrões
       return const HouseSettings();
     }
@@ -1799,6 +1822,7 @@ class SupabaseFinanceDataSource implements FinanceDataSource {
       );
       return HouseInitialBalance.fromJson(row);
     } catch (_) {
+      if (OfflineSnapshot.instance.isServerRequired) rethrow;
       // Colunas da 0093 ainda não aplicadas no banco: a casa começou do zero
       return const HouseInitialBalance();
     }

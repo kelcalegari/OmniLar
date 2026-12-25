@@ -23,7 +23,7 @@ import 'package:omni_lar/features/reconciliation/domain/services/statement_text.
 
 const _members = [
   HouseMember(id: 'kelvynn', name: 'Kelvynn Calegari', defaultSplitPercent: 60),
-  HouseMember(id: 'cristiano', name: 'Cristiano', defaultSplitPercent: 40),
+  HouseMember(id: 'caio', name: 'Caio', defaultSplitPercent: 40),
 ];
 
 const _categories = [
@@ -248,20 +248,20 @@ void main() {
         final card = _card(owner: owner);
         var first = await review(card, _october, [_line('a', _purchase, 'MAGALU 03/10', 10000)]);
         first = first.withLine(
-          lineOf(first, 'a').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'cristiano'),
+          lineOf(first, 'a').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'caio'),
         );
         expect(first.forecastsCreatedBy(lineOf(first, 'a')), 0);
         final created = await confirm(first);
         expect(created.newExpenses, isEmpty);
-        expect(created.loans.single.borrowerMemberId, 'cristiano');
-        expect(created.installmentPlans.single.assignedMemberId, 'cristiano');
+        expect(created.loans.single.borrowerMemberId, 'caio');
+        expect(created.installmentPlans.single.assignedMemberId, 'caio');
 
         final next = await review(card, _november, [_line('a', _purchase, 'MAGALU 04/10', 10000)]);
         final line = lineOf(next, 'a');
         expect(line.destination, LineDestination.splitP2P);
-        expect(line.assignedMemberId, 'cristiano');
+        expect(line.assignedMemberId, 'caio');
         final result = await confirm(next);
-        expect(result.loans.single.borrowerMemberId, 'cristiano');
+        expect(result.loans.single.borrowerMemberId, 'caio');
 
         // A mesma fatura de novo: a parcela já foi tratada
         final again = await review(card, _november, [_line('x', _purchase, 'Magalu 4/10', 10000)]);
@@ -274,7 +274,7 @@ void main() {
       var next = await review(_card(), _november, [_line('a', _purchase, 'MAGALU 04/10', 10000)]);
       final forecast = next.confirmedForecastOf(lineOf(next, 'a'))!;
       next = next.withLine(
-        lineOf(next, 'a').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'cristiano'),
+        lineOf(next, 'a').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'caio'),
       );
       expect(next.statusOf(lineOf(next, 'a')), LineStatus.newLine);
 
@@ -291,7 +291,7 @@ void main() {
       session = session.splitLine('a', const Money(6000));
       final parts = session.partsOf('a');
       session = session.withLine(
-        parts[1].copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'cristiano'),
+        parts[1].copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'caio'),
       );
 
       final result = plan(session);
@@ -352,7 +352,7 @@ void main() {
         payerMemberId: 'kelvynn',
       ).withInvoiceDueDate(_november).withInstallmentPlans(
         [installment],
-        memberIds: {'kelvynn', 'cristiano'},
+        memberIds: {'kelvynn', 'caio'},
         categoryIds: {'cat_casa'},
       );
       expect(session.statusOf(session.lines.single), LineStatus.linked);
@@ -368,7 +368,7 @@ void main() {
         payerMemberId: 'kelvynn',
       ).withInvoiceDueDate(_november).withInstallmentPlans(
         [installment],
-        memberIds: {'kelvynn', 'cristiano'},
+        memberIds: {'kelvynn', 'caio'},
         categoryIds: {'cat_casa'},
       );
       final update = plan(differs).expenseUpdates.single;
@@ -424,7 +424,7 @@ void main() {
       await confirm(await review(_card(), _october, [_line('a', _purchase, 'MAGALU 03/10', 10000)]));
       var november = await review(_card(), _november, [_line('a', _purchase, 'MAGALU 04/10', 10000)]);
       november = november.withLine(
-        lineOf(november, 'a').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'cristiano'),
+        lineOf(november, 'a').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'caio'),
       );
       await confirm(november);
       await confirm(await review(_card(), DateTime(2026, 12, 14), [_line('a', _purchase, 'MAGALU 05/10', 10000)]));
@@ -456,7 +456,7 @@ void main() {
     test('o empréstimo da primeira fatura aponta para o plano novo, ainda não aceito', () async {
       var first = await review(_card(), _october, [_line('a', _purchase, 'MAGALU 03/10', 10000)]);
       first = first.withLine(
-        lineOf(first, 'a').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'cristiano'),
+        lineOf(first, 'a').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'caio'),
       );
       final result = plan(first);
       final installment = result.installmentPlans.single;
@@ -466,7 +466,7 @@ void main() {
     });
 
     test('parcelamento aceito: a parcela seguinte vai num empréstimo próprio, que nasce aceito', () async {
-      await firstInvoice(_card(), debtor: 'cristiano');
+      await firstInvoice(_card(), debtor: 'caio');
       final planId = (await repository.installmentPlans('pm_magalu')).single.id;
       await repository.acceptInstallmentPlan(planId);
 
@@ -475,7 +475,7 @@ void main() {
         _line('b', DateTime(2026, 10, 30), 'PADARIA', 3000),
       ]);
       final withBakery = next.withLine(
-        lineOf(next, 'b').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'cristiano'),
+        lineOf(next, 'b').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'caio'),
       );
       expect(next.installmentMatchOf(lineOf(next, 'a'))!.plan!.isAccepted, isTrue);
 
@@ -490,7 +490,7 @@ void main() {
     });
 
     test('casa que dispensa o aceite da importação: um empréstimo só, como antes', () async {
-      await firstInvoice(_card(), debtor: 'cristiano');
+      await firstInvoice(_card(), debtor: 'caio');
       await repository.acceptInstallmentPlan((await repository.installmentPlans('pm_magalu')).single.id);
       var next = await review(_card(), _november, [
         _line('a', _purchase, 'MAGALU 04/10', 10000),
@@ -498,7 +498,7 @@ void main() {
       ]);
       next = next
           .withParams(loansNeedAcceptance: false)
-          .withLine(lineOf(next, 'b').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'cristiano'));
+          .withLine(lineOf(next, 'b').copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'caio'));
       final loan = plan(next).loans.single;
       expect(loan.totalAmount.cents, 13000);
       expect(loan.title, isNot(contains('aceitos')));
@@ -520,7 +520,7 @@ void main() {
     });
 
     test('outro devedor: o aceite de quem devia antes não vale', () async {
-      await firstInvoice(_card(), debtor: 'cristiano');
+      await firstInvoice(_card(), debtor: 'caio');
       final planId = (await repository.installmentPlans('pm_magalu')).single.id;
       await repository.acceptInstallmentPlan(planId);
 
@@ -602,7 +602,7 @@ void main() {
     });
 
     test('compra de morador: cancelar encerra o plano, sem previstas para apagar', () async {
-      await firstInvoice(_card(), debtor: 'cristiano');
+      await firstInvoice(_card(), debtor: 'caio');
       final next = await review(_card(), _november, [
         _refund('r', DateTime(2026, 10, 25), 'ESTORNO MAGALU', 70000),
       ]);
@@ -684,7 +684,7 @@ void main() {
 
   group('projeção em Próximos ciclos', () {
     test('a parcela do morador aparece em cada ciclo em que ainda vai ser cobrada', () async {
-      await firstInvoice(_card(), debtor: 'cristiano');
+      await firstInvoice(_card(), debtor: 'caio');
       final plans = await repository.houseInstallmentPlans();
       final forecast = const UpcomingCyclesBuilder().build(
         schedule: schedule,
@@ -697,9 +697,9 @@ void main() {
       );
       for (final cycle in forecast.cycles) {
         final entry = cycle.projected.single;
-        expect(entry.payerId, 'cristiano');
+        expect(entry.payerId, 'caio');
         expect(entry.receiverId, isNull, reason: 'cartão da Casa: deve ao Caixa');
-        expect(cycle.preview.memberById('cristiano')!.p2pToPay.cents, 10000);
+        expect(cycle.preview.memberById('caio')!.p2pToPay.cents, 10000);
       }
       expect(forecast.cycles.first.projected.single.title, 'Magalu 4/10');
       final projection = forecast.installments.single;
@@ -711,7 +711,7 @@ void main() {
     });
 
     test('cartão de morador: a parcela é devida ao dono; da Casa não projeta (já é prevista)', () async {
-      await firstInvoice(_card(owner: 'kelvynn'), debtor: 'cristiano');
+      await firstInvoice(_card(owner: 'kelvynn'), debtor: 'caio');
       final forecast = const UpcomingCyclesBuilder().build(
         schedule: schedule,
         expensesByCycle: const {},
@@ -740,7 +740,7 @@ void main() {
     });
 
     test('a parcela que a fatura já trouxe sai da projeção', () async {
-      await firstInvoice(_card(), debtor: 'cristiano');
+      await firstInvoice(_card(), debtor: 'caio');
       await confirm(await review(_card(), _november, [_line('a', _purchase, 'MAGALU 04/10', 10000)]));
       final forecast = const UpcomingCyclesBuilder().build(
         schedule: schedule,

@@ -30,13 +30,13 @@ const _card = PaymentMethod(
 
 const _members = [
   HouseMember(id: 'kelvynn', name: 'Kelvynn', defaultSplitPercent: 60),
-  HouseMember(id: 'cristiano', name: 'Cristiano', defaultSplitPercent: 40),
+  HouseMember(id: 'caio', name: 'Caio', defaultSplitPercent: 40),
 ];
 
 const _categories = [
   ExpenseCategory(id: 'cat_mercado', name: 'Mercado', icon: 'cart', colorHex: '#10B981'),
   ExpenseCategory(id: 'cat_lazer', name: 'Lazer', icon: 'fun', colorHex: '#F59E0B'),
-  ExpenseCategory(id: 'cat_carro', name: 'Carro', icon: 'car', colorHex: '#000000', ownerMemberId: 'cristiano'),
+  ExpenseCategory(id: 'cat_carro', name: 'Carro', icon: 'car', colorHex: '#000000', ownerMemberId: 'caio'),
 ];
 
 ImportedStatementLine _line(String id, DateTime date, String description, int cents, {String? categoryId}) =>
@@ -57,7 +57,7 @@ HouseExpense _expense(String id, String title, int cents, DateTime date) => Hous
       categoryId: 'cat_mercado',
       paidByMemberId: 'kelvynn',
       paymentMethodId: 'pm_nubank',
-      splitRule: const SplitRule.percentage({'kelvynn': 60, 'cristiano': 40}),
+      splitRule: const SplitRule.percentage({'kelvynn': 60, 'caio': 40}),
       status: ExpenseStatus.paid,
     );
 
@@ -203,17 +203,17 @@ void main() {
 
     test('divisão: padrão da casa, partes iguais ou só quem paga; dono da categoria vence', () {
       expect(plan(session(const ImportDefaults())).newExpenses.single.splitRule.percentages,
-          {'kelvynn': 60.0, 'cristiano': 40.0});
+          {'kelvynn': 60.0, 'caio': 40.0});
       expect(
           plan(session(const ImportDefaults(splitMode: ImportSplitMode.equal))).newExpenses.single.splitRule.percentages,
-          {'kelvynn': 50.0, 'cristiano': 50.0});
+          {'kelvynn': 50.0, 'caio': 50.0});
       expect(
           plan(session(const ImportDefaults(splitMode: ImportSplitMode.payer))).newExpenses.single.splitRule,
           const SplitRule.singleResponsible('kelvynn'));
 
       final owned = session(const ImportDefaults(splitMode: ImportSplitMode.equal));
       final withOwner = owned.withLine(owned.lines.single.copyWith(categoryId: 'cat_carro'));
-      expect(plan(withOwner).newExpenses.single.splitRule, const SplitRule.singleResponsible('cristiano'));
+      expect(plan(withOwner).newExpenses.single.splitRule, const SplitRule.singleResponsible('caio'));
     });
   });
 
@@ -222,10 +222,10 @@ void main() {
     const caixa = PaymentMethod(id: 'pm_caixa', name: 'Caixa', type: PaymentMethodType.account);
 
     test('o cartão guarda a sugestão e ela some ao limpar', () {
-      final withPayer = _card.copyWith(usualInvoicePayerId: 'cristiano');
-      expect(withPayer.usualInvoicePayerId, 'cristiano');
+      final withPayer = _card.copyWith(usualInvoicePayerId: 'caio');
+      expect(withPayer.usualInvoicePayerId, 'caio');
       expect(withPayer == _card, isFalse);
-      expect(withPayer.copyWith(name: 'Outro').usualInvoicePayerId, 'cristiano');
+      expect(withPayer.copyWith(name: 'Outro').usualInvoicePayerId, 'caio');
       expect(withPayer.copyWith(clearUsualInvoicePayer: true).usualInvoicePayerId, isNull);
     });
 
@@ -234,7 +234,7 @@ void main() {
       expect(base.map((o) => o.key), ['pm_pix_k', 'pm_caixa']);
       expect(invoicePaymentOptions(_card, [caixa, pixKelvynn], usualPayerId: 'kelvynn').map((o) => o.key), base.map((o) => o.key));
       // Outro morador sem meio próprio: nada muda
-      expect(invoicePaymentOptions(_card, [caixa, pixKelvynn], usualPayerId: 'cristiano').map((o) => o.key),
+      expect(invoicePaymentOptions(_card, [caixa, pixKelvynn], usualPayerId: 'caio').map((o) => o.key),
           base.map((o) => o.key));
     });
 
@@ -247,9 +247,9 @@ void main() {
 
     test('o modo demo grava e limpa a sugestão', () async {
       final ds = MockFinanceDataSource();
-      await ds.addPaymentMethod(_card.copyWith(id: 'pm_novo', usualInvoicePayerId: 'cristiano'));
+      await ds.addPaymentMethod(_card.copyWith(id: 'pm_novo', usualInvoicePayerId: 'caio'));
       final saved = (await ds.getPaymentMethods()).firstWhere((p) => p.id == 'pm_novo');
-      expect(saved.usualInvoicePayerId, 'cristiano');
+      expect(saved.usualInvoicePayerId, 'caio');
       await ds.updatePaymentMethod(saved.copyWith(clearUsualInvoicePayer: true));
       expect((await ds.getPaymentMethods()).firstWhere((p) => p.id == 'pm_novo').usualInvoicePayerId, isNull);
     });

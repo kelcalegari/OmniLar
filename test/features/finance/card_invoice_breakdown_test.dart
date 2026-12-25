@@ -20,7 +20,7 @@ import 'package:omni_lar/features/reconciliation/domain/services/statement_parse
 
 const _members = [
   HouseMember(id: 'kelvynn', name: 'Kelvynn Calegari', defaultSplitPercent: 60),
-  HouseMember(id: 'cristiano', name: 'Cristiano', defaultSplitPercent: 40),
+  HouseMember(id: 'caio', name: 'Caio', defaultSplitPercent: 40),
 ];
 
 const _categories = [ExpenseCategory(id: 'cat_casa', name: 'Casa', icon: 'home', colorHex: '#10B981')];
@@ -71,7 +71,7 @@ void main() {
       final breakdown = CardInvoiceBreakdown(
         lines: const [
           InvoiceFileLine(amount: Money(288636), kind: InvoicePartKind.house, expenseId: 'e1', signature: 's1'),
-          InvoiceFileLine(amount: Money(56531), kind: InvoicePartKind.loan, memberId: 'cristiano', signature: 's2'),
+          InvoiceFileLine(amount: Money(56531), kind: InvoicePartKind.loan, memberId: 'caio', signature: 's2'),
           InvoiceFileLine(amount: Money(3000), kind: InvoicePartKind.personal, memberId: 'kelvynn', signature: 's3'),
           InvoiceFileLine(amount: Money(1000), kind: InvoicePartKind.house, isRefund: true, signature: 's4'),
         ],
@@ -84,7 +84,7 @@ void main() {
       final parts = breakdown.parts;
       expect(parts.map((p) => (p.kind, p.extra, p.memberId, p.amount.cents)), [
         (InvoicePartKind.house, null, null, 288636),
-        (InvoicePartKind.loan, null, 'cristiano', 56531),
+        (InvoicePartKind.loan, null, 'caio', 56531),
         (InvoicePartKind.personal, null, 'kelvynn', 3000),
         (null, InvoicePartExtra.refunds, null, -1000),
         (null, InvoicePartExtra.outsideFile, null, 2000),
@@ -96,7 +96,7 @@ void main() {
       final breakdown = CardInvoiceBreakdown(
         lines: const [
           InvoiceFileLine(amount: Money(327182), kind: InvoicePartKind.house, expenseId: 'casa'),
-          InvoiceFileLine(amount: Money(16500), kind: InvoicePartKind.loan, memberId: 'cristiano'),
+          InvoiceFileLine(amount: Money(16500), kind: InvoicePartKind.loan, memberId: 'caio'),
           // "PAGAMENTO ON LINE" da fatura anterior, ignorado na revisão
           InvoiceFileLine(amount: Money(345167), kind: InvoicePartKind.ignored, isRefund: true),
         ],
@@ -115,26 +115,26 @@ void main() {
       final breakdown = CardInvoiceBreakdown(
         lines: const [
           InvoiceFileLine(amount: Money(327182), kind: InvoicePartKind.house, expenseId: 'casa'),
-          InvoiceFileLine(amount: Money(16500), kind: InvoicePartKind.loan, memberId: 'cristiano', loanId: 'beer'),
+          InvoiceFileLine(amount: Money(16500), kind: InvoicePartKind.loan, memberId: 'caio', loanId: 'beer'),
         ],
         importedFileTotal: const Money(369172),
         houseExpenses: const {'casa': Money(327182)},
         manualLoans: const [
-          (memberId: 'cristiano', amount: Money(10990)),
-          (memberId: 'cristiano', amount: Money(14500)),
+          (memberId: 'caio', amount: Money(10990)),
+          (memberId: 'caio', amount: Money(14500)),
         ],
       );
       expect(breakdown.notLaunched, const Money.zero());
       expect(breakdown.total, const Money(369172));
       final manual = breakdown.parts.singleWhere((p) => p.extra == InvoicePartExtra.manualLoan);
-      expect((manual.memberId, manual.amount, manual.count), ('cristiano', const Money(25490), 2));
+      expect((manual.memberId, manual.amount, manual.count), ('caio', const Money(25490), 2));
     });
 
     test('sem importação, as compras de morador lançadas à mão somam à parte da Casa', () {
       final breakdown = CardInvoiceBreakdown(
         lines: const [],
         houseExpenses: const {'a': Money(1000)},
-        manualLoans: const [(memberId: 'cristiano', amount: Money(500))],
+        manualLoans: const [(memberId: 'caio', amount: Money(500))],
       );
       expect(breakdown.knowsMoreThanHouse, isTrue);
       expect(breakdown.total, const Money(1500));
@@ -169,7 +169,7 @@ void main() {
         signature: '2026-11-$day|$cents|$text#1',
         expenseId: expense,
         loanId: loan,
-        memberId: loan == null ? null : 'cristiano',
+        memberId: loan == null ? null : 'caio',
       );
       final breakdown = CardInvoiceBreakdown(
         lines: [
@@ -262,7 +262,7 @@ void main() {
       fileName: 'fatura.csv',
       lines: [
         _line('casa', 'KOCH HIPERMERCADO', 10000),
-        _line('emprestimo', 'OUTBACK', 5000, destination: LineDestination.splitP2P, member: 'cristiano'),
+        _line('emprestimo', 'OUTBACK', 5000, destination: LineDestination.splitP2P, member: 'caio'),
         _line('pessoal', 'BARBEARIA', 3000, destination: LineDestination.cardOwnerPersonal),
         _line('estorno', 'ESTORNO LOJA', 1000, kind: StatementLineKind.refund),
         _line('pagamento', 'PAGAMENTO ON LINE', 345167, kind: StatementLineKind.payment),
@@ -285,7 +285,7 @@ void main() {
       {for (final p in breakdown.parts) (p.kind, p.extra, p.memberId): p.amount.cents},
       {
         (InvoicePartKind.house, null, null): 10000,
-        (InvoicePartKind.loan, null, 'cristiano'): 5000,
+        (InvoicePartKind.loan, null, 'caio'): 5000,
         (InvoicePartKind.personal, null, 'kelvynn'): 3000,
         (null, InvoicePartExtra.ignoredCredits, null): -1000,
         (null, InvoicePartExtra.outsideFile, null): 2000,
@@ -301,7 +301,7 @@ void main() {
     final breakdown = CardInvoiceBreakdown(
       lines: const [
         InvoiceFileLine(amount: Money(288636), kind: InvoicePartKind.house, expenseId: 'e1'),
-        InvoiceFileLine(amount: Money(56531), kind: InvoicePartKind.loan, memberId: 'cristiano'),
+        InvoiceFileLine(amount: Money(56531), kind: InvoicePartKind.loan, memberId: 'caio'),
       ],
       houseExpenses: const {'e1': Money(288636)},
     );
@@ -309,13 +309,13 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: CardInvoiceBreakdownView(breakdown: breakdown, memberNames: const {'cristiano': 'Cristiano'}),
+            child: CardInvoiceBreakdownView(breakdown: breakdown, memberNames: const {'caio': 'Caio'}),
           ),
         ),
       ),
     );
 
-    expect(find.text('Empréstimo a Cristiano'), findsOneWidget);
+    expect(find.text('Empréstimo a Caio'), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const Key('invoice_breakdown_total'))).data, contains('3.451,67'));
 
     await tester.enterText(find.byKey(const Key('invoice_bank_amount')), '3.451,67');

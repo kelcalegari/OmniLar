@@ -1166,20 +1166,12 @@ class _SettingsPageState extends State<SettingsPage> {
                                                   ),
                                                   FilledButton(
                                                     onPressed: () {
-                                                      final val =
-                                                          double.tryParse(
-                                                            controller.text
-                                                                .replaceAll(
-                                                                  ',',
-                                                                  '.',
-                                                                ),
-                                                          );
-                                                      if (val != null &&
-                                                          val >= 0) {
+                                                      final typed = controller.text;
+                                                      if (typed.contains(RegExp(r'\d')) &&
+                                                          !typed.contains('-')) {
                                                         setModalState(() {
                                                           fixedAmountsByMember[m
-                                                              .id] = (val * 100)
-                                                              .round();
+                                                              .id] = Money.parse(typed).cents;
                                                         });
                                                       }
                                                       Navigator.pop(dialogCtx);

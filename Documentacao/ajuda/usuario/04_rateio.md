@@ -16,7 +16,7 @@ O modelo de rateio diz quanto de cada despesa da casa fica com cada morador. A c
 - **Alertas de orçamento**: percentuais da média dos ciclos anteriores (ex.: 80, 100). Abaixo de 100 avisa ao chegar; de 100 em diante, ao passar.
 
 ## Mudar a divisão numa despesa só
-Ao lançar, escolha outra divisão (pela divisão da casa, percentuais, valores ou um responsável). Compra parcelada aceita percentual ou responsável, não valores fixos.
+Ao lançar, escolha outra divisão (pela divisão da casa, percentuais, valores ou um responsável). Se os valores não somarem o total da despesa (o valor mudou ou alguém saiu da casa), eles valem como proporção. Depois que a despesa entra num fechamento, a divisão dela não muda mais. Compra parcelada aceita percentual ou responsável, não valores fixos.
 
 ## Pagamento cruzado
 Se uma despesa é de um morador (pela categoria ou pela divisão) mas outro pagou do próprio bolso, o app registra e acerta a diferença no fechamento, sem precisar de empréstimo.

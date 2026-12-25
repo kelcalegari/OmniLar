@@ -18,7 +18,7 @@ A importação lê a fatura do cartão ou o extrato da conta, compara com o que 
 
 - Onde: card **Importar fatura ou extrato** na aba A Casa, ou no menu de cada cartão e conta em Ajustes › Pagamentos e contas. No computador, dá para arrastar o arquivo para a tela.
 - Escolha primeiro o cartão ou a conta de origem. Sem cartão ou conta cadastrados, cadastre em Ajustes › Pagamentos e contas.
-- Formatos: **OFX e CSV** são lidos direto. **PDF e foto** são lidos por IA (precisam da permissão de IA e contam na cota diária); confira as linhas antes de confirmar. CSV com colunas desconhecidas: o app pergunta o que é cada coluna.
+- Formatos: **OFX e CSV** são lidos direto. **PDF e foto** são lidos por IA (precisam da permissão de IA e contam na cota diária); confira as linhas antes de confirmar. Quando a fatura mostra só dia e mês, o ano vem do vencimento: compra de dezembro em fatura de janeiro fica no ano anterior. CSV com colunas desconhecidas: o app pergunta o que é cada coluna.
 - Nada é gravado antes de você revisar. Cada linha pode ser da Casa, de um morador (vira empréstimo ou acerto) ou pessoal, e uma linha pode ser **dividida** em partes com destinos diferentes.
 - O app **concilia** com o que já foi lançado (mesma data e valor, com tolerâncias) e **aprende regras**: o que você decidiu para cada estabelecimento daquele cartão ou conta já vem assim na próxima importação. As tolerâncias ficam em Ajustes › Pagamentos e contas.
 - **Prévia e fatura fechada contam uma vez só**: dá para importar a prévia durante o mês e depois a fatura fechada; as linhas que já vieram aparecem como "Já veio em uma importação anterior" e não são lançadas de novo. Confira as que sobrarem: podem ser a mesma compra com valor lido diferente.

@@ -96,7 +96,7 @@ void main() {
         memberQuotes: const [
           MemberFundingQuote(
             memberId: 'u1',
-            memberName: 'Cristiano',
+            memberName: 'Caio',
             recommendedAmount: Money(116000),
             alreadyContributed: Money(110000),
             pendingAmount: Money(6000),

@@ -11,7 +11,7 @@ import 'package:omni_lar/features/reconciliation/domain/services/import_session.
 
 const _members = [
   HouseMember(id: 'kelvynn', name: 'Kelvynn Calegari', defaultSplitPercent: 60),
-  HouseMember(id: 'cristiano', name: 'Cristiano', defaultSplitPercent: 40),
+  HouseMember(id: 'caio', name: 'Caio', defaultSplitPercent: 40),
 ];
 
 const _categories = [
@@ -65,7 +65,7 @@ void main() {
       var session = start(_card());
       expect(session.isHouseCard, isTrue);
       session = session
-          .withLine(owes(session, 'a', 'cristiano'))
+          .withLine(owes(session, 'a', 'caio'))
           .withLine(owes(session, 'b', 'kelvynn'))
           .withLine(owes(session, 'c', 'kelvynn'));
       expect(session.blockers, isEmpty);
@@ -74,13 +74,13 @@ void main() {
       expect(loans, hasLength(2));
       expect(loans.every((loan) => loan.isHouseLender), isTrue);
       final byBorrower = {for (final loan in loans) loan.borrowerMemberId: loan};
-      expect(byBorrower['cristiano']!.totalAmount.cents, 60961);
+      expect(byBorrower['caio']!.totalAmount.cents, 60961);
       expect(byBorrower['kelvynn']!.totalAmount.cents, 19188 + 4032);
     });
 
     test('a dívida sai do Caixa do ciclo da fatura, ou do atual se ele fechou', () {
       var session = start(_card());
-      session = session.withLine(owes(session, 'a', 'cristiano'));
+      session = session.withLine(owes(session, 'a', 'caio'));
       final loan = plan(session).loans.single;
       expect(loan.houseFunding, HouseLoanFunding.cycle);
       expect(loan.fundedOn, DateTime(2026, 10, 14));
@@ -112,7 +112,7 @@ void main() {
         const [
           ImportRule(matchKey: 'padaria', merchantName: 'Padaria', destination: LineDestination.cardOwnerPersonal),
         ],
-        memberIds: {'kelvynn', 'cristiano'},
+        memberIds: {'kelvynn', 'caio'},
         categoryIds: {'cat_mercado'},
       );
       expect(session.lines.firstWhere((l) => l.id == 'b').destination, LineDestination.house);
@@ -127,14 +127,14 @@ void main() {
       var session = start(_card(owner: 'kelvynn'));
       expect(session.isHouseCard, isFalse);
       session = session
-          .withLine(owes(session, 'a', 'cristiano'))
+          .withLine(owes(session, 'a', 'caio'))
           .withLine(session.lines[1].copyWith(destination: LineDestination.cardOwnerPersonal));
       expect(session.blockers, isEmpty);
 
       final loan = plan(session).loans.single;
       expect(loan.isHouseLender, isFalse);
       expect(loan.lenderMemberId, 'kelvynn');
-      expect(loan.borrowerMemberId, 'cristiano');
+      expect(loan.borrowerMemberId, 'caio');
       expect(loan.lenderMemberId, isNot(P2PLoan.houseLenderId));
       expect(loan.houseFunding, isNull);
     });

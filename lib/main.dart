@@ -6,6 +6,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'core/widgets/demo_mode_banner.dart';
+import 'core/widgets/startup_error_app.dart';
+import 'core/network/supabase_config.dart';
 import 'core/config/firebase_config.dart';
 import 'core/di/service_locator.dart';
 import 'core/logging/app_log.dart';
@@ -80,6 +82,17 @@ Future<void> _bootstrapApp() async {
   });
 }
 
+/// Abre o app; sem conseguir preparar o servidor, mostra o aviso com nova tentativa.
+Future<void> _start() async {
+  await SupabaseConfig.initialize();
+  if (SupabaseConfig.startupFailed) {
+    runApp(const StartupErrorApp(onRetry: _start));
+    return;
+  }
+  await _bootstrapApp();
+  runApp(const OmniLarApp());
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -93,8 +106,7 @@ void main() async {
 
   if (sentryDsn.isEmpty) {
     // Ambiente local ou sem DSN: executa sem enviar telemetria para a nuvem
-    await _bootstrapApp();
-    runApp(const OmniLarApp());
+    await _start();
   } else {
     // Produção: envelope seguro do Sentry com sanitização e LGPD
     await SentryFlutter.init(
@@ -111,10 +123,7 @@ void main() async {
           return event;
         };
       },
-      appRunner: () async {
-        await _bootstrapApp();
-        runApp(const OmniLarApp());
-      },
+      appRunner: _start,
     );
   }
 }

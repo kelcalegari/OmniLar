@@ -19,13 +19,13 @@ void main() {
   final cycle = FinancialCycle.fromDate(date: DateTime(2026, 10, 12), cycleStartDay: 7);
   const members = [
     HouseMember(id: 'kel', name: 'Kelvynn', defaultFixedAmountCents: 243500),
-    HouseMember(id: 'cri', name: 'Cristiano', defaultFixedAmountCents: 71500),
+    HouseMember(id: 'cri', name: 'Caio', defaultFixedAmountCents: 71500),
   ];
   const vault = 'vault_reserva';
 
   final loan = P2PLoan(
     id: 'loan_fatura',
-    title: 'Inter Credito (venc. 12/10) — Cristiano',
+    title: 'Inter Credito (venc. 12/10) — Caio',
     totalAmount: const Money(173409),
     lenderMemberId: P2PLoan.houseLenderId,
     borrowerMemberId: 'cri',

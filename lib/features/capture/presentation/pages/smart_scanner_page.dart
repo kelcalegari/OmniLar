@@ -1208,8 +1208,7 @@ class _SmartScannerPageState extends State<SmartScannerPage>
   void _onAmountChanged(String text) {
     final proposal = _currentProposal;
     if (proposal == null) return;
-    final raw = double.tryParse(text.replaceAll(',', '.')) ?? 0.0;
-    final newCents = (raw * 100).round();
+    final newCents = Money.parse(text).cents;
 
     var updatedItems = proposal.items;
     if (_originalItems.isNotEmpty && newCents > 0) {
@@ -1401,12 +1400,7 @@ class _SmartScannerPageState extends State<SmartScannerPage>
                         ),
                         onPressed: () {
                           final newName = nameCtrl.text.trim();
-                          final rawVal =
-                              double.tryParse(
-                                priceCtrl.text.replaceAll(',', '.'),
-                              ) ??
-                              0.0;
-                          final newCents = (rawVal * 100).round();
+                          final newCents = Money.parse(priceCtrl.text).cents;
 
                           final updatedList = List<InvoiceItemDraft>.from(
                             proposal.items,
@@ -1562,10 +1556,7 @@ class _SmartScannerPageState extends State<SmartScannerPage>
                   ),
                   onPressed: () {
                     final name = nameCtrl.text.trim();
-                    final rawVal =
-                        double.tryParse(priceCtrl.text.replaceAll(',', '.')) ??
-                        0.0;
-                    final cents = (rawVal * 100).round();
+                    final cents = Money.parse(priceCtrl.text).cents;
                     if (name.isEmpty || cents <= 0) return;
 
                     final newItem = InvoiceItemDraft(

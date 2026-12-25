@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import '../../../../core/offline/offline_snapshot.dart';
 import '../../../../core/domain/value_objects/cycle_schedule.dart';
 import '../../domain/entities/super_pix_transfer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -273,9 +274,9 @@ class SettlementCubit extends BlocBase<SettlementState> {
 
       // Recalcula antes de gravar: se alguém pagou ou lançou algo com a tela
       // aberta (ex: antecipou uma parcela P2P), o Super Pix exibido está defasado.
-      final freshSummary = await _repository.getSettlementSummary(
-        currentSummary.cycle,
-        options: state.options,
+      // Só com dados do servidor: a cópia do aparelho pode estar velha.
+      final freshSummary = await OfflineSnapshot.instance.requireServer(
+        () => _repository.getSettlementSummary(currentSummary.cycle, options: state.options),
       );
       if (_fingerprint(freshSummary) != _fingerprint(currentSummary)) {
         emit(
@@ -298,9 +299,11 @@ class SettlementCubit extends BlocBase<SettlementState> {
 
       // Os valores são os que o admin revisou; a versão dos dados é a da
       // releitura de agora, que o banco confere ao gravar.
-      await _repository.confirmSettlement(
-        currentSummary.copyWith(dataVersion: freshSummary.dataVersion),
-        options: state.options,
+      await OfflineSnapshot.instance.requireServer(
+        () => _repository.confirmSettlement(
+          currentSummary.copyWith(dataVersion: freshSummary.dataVersion),
+          options: state.options,
+        ),
       );
       if (newDefaults != null) await _saveClosingDefaults(newDefaults);
       final updatedSummary = await _repository.getSettlementSummary(

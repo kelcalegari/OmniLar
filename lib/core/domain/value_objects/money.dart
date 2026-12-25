@@ -18,7 +18,9 @@ class Money extends Equatable implements Comparable<Money> {
     return Money(cents);
   }
 
-  /// Converte uma string formatada (ex: "1.250,50" ou "R$ 1.250,50" ou "1250.50") para Money.
+  static final _thousands = RegExp(r'^-?\d{1,3}(\.\d{3})+$');
+
+  /// Converte uma string formatada (ex: "1.250,50" ou "R$ 1.250,50" "1.250" ou "1250.50") para Money.
   factory Money.parse(String text) {
     final cleanText = text
         .replaceAll('R\$', '')
@@ -29,8 +31,9 @@ class Money extends Equatable implements Comparable<Money> {
       return const Money.zero();
     }
 
-    if (cleanText.contains(',')) {
-      // Formato brasileiro: 1.234,56
+    // Ponto seguido de 3 algarismos é milhar ("1.250"), não centavos
+    if (cleanText.contains(',') || _thousands.hasMatch(cleanText)) {
+      // Formato brasileiro: 1.234,56 ou 1.234
       final normalized = cleanText.replaceAll('.', '').replaceAll(',', '.');
       final value = double.tryParse(normalized) ?? 0.0;
       return Money.fromReal(value);

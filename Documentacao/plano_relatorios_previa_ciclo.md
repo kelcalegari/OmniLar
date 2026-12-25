@@ -142,7 +142,7 @@ Kelvynn                                   paga R$ 812,40
   Pagou do bolso           − R$   187,60
   Parcelas a pagar (P2P)   + R$   250,00
   Parcelas a receber (P2P) − R$   150,00
-  → Para quem: Caixa da Casa R$ 712,40 · Cristiano R$ 100,00
+  → Para quem: Caixa da Casa R$ 712,40 · Caio R$ 100,00
 ```
 
 - Vem direto de `MemberNetBalance` e das transferências do `SettlementSummary`.
