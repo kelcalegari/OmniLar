@@ -7,6 +7,7 @@ Fica em A Casa › Fechamento do Ciclo (também no botão +). No fim do ciclo, o
 - **Compensação de empréstimos**: as parcelas entre moradores que vencem no ciclo.
 - **O Veredito (Super Pix)**: quem paga quanto para quem, com a chave Pix e o "Pix copia e cola". Quem pagou pode tocar em **Já mandei o Pix** para avisar os outros.
 - **Auditar memória de cálculo**: a conta detalhada de cada morador.
+- **Quem saiu da casa** aparece enquanto tiver algo a acertar no ciclo: conta paga do bolso, parcela de empréstimo ou despesa de antes da saída dividida com ele. O resto é dividido só entre quem mora na casa.
 - Se todos os saldos estiverem zerados, nenhuma transferência é necessária.
 
 ## Antes de fechar
@@ -17,11 +18,13 @@ Fica em A Casa › Fechamento do Ciclo (também no botão +). No fim do ciclo, o
 
 ## Confirmar
 - Só o dono ou um administrador fecha o ciclo (a casa pode liberar em Permissões). O app pede para confirmar a identidade.
+- Fechar precisa de internet: o app confere os valores no servidor na hora e não usa a cópia guardada no aparelho.
 - A confirmação grava tudo de uma vez e marca as parcelas e faturas do ciclo como pagas. Empréstimos com o Caixa da Casa só ficam quitados aqui.
 - **Pagamento parcial** (Pagar Parcial): o morador paga agora só parte do Super Pix e o restante vira um **Acordo com o Lar**, uma dívida com o Caixa da Casa que aparece na aba Pessoal e é paga depois. Com pagamento parcial ao Caixa, a sobra não pode ser devolvida aos moradores: guarde numa caixinha ou deixe no Caixa.
 
 ## Reabrir
 - **Reabrir o ciclo** volta a aceitar lançamentos naquele ciclo. O que já foi acertado no fechamento anterior continua valendo.
+- Despesa de ciclo fechado não pode ser excluída nem ter valor, pagador ou divisão alterados. Título e observações podem.
 - Precisa de permissão (dono, admin ou quem a casa liberou).
 - Importar ou lançar algo num ciclo fechado: reabra o ciclo no Fechamento ou lance no ciclo atual como ajuste.
 

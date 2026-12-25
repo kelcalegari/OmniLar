@@ -22,12 +22,20 @@ class SupabaseConfig {
 
   static bool get isInitialized => _isInitialized;
 
+  static bool _startupFailed = false;
+
+  /// A conexão com o servidor não pôde ser preparada: o app mostra um aviso em
+  /// vez de abrir com dados de demonstração.
+  static bool get startupFailed => _startupFailed;
+
   static bool get isRunningTests =>
       !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   /// Inicializa o Supabase Flutter de forma resiliente:
-  /// Se for ambiente de testes automatizados ou falhar na conexão remota, a aplicação segue em modo mock local.
+  /// testes automatizados seguem com dados locais; fora deles, uma falha fica em
+  /// [startupFailed]. Pode ser chamada de novo.
   static Future<void> initialize() async {
+    if (_isInitialized) return;
     if (isRunningTests || !isConfigured) {
       debugPrint('Ambiente de testes/mock. Rodando com datasources locais.');
       _isInitialized = false;
@@ -44,10 +52,11 @@ class SupabaseConfig {
         ),
       );
       _isInitialized = true;
+      _startupFailed = false;
       debugPrint('Supabase inicializado com sucesso em $supabaseUrl');
     } catch (e) {
-      debugPrint('Supabase remoto não disponível ($e). Rodando com datasources locais.');
-      _isInitialized = false;
+      debugPrint('Supabase não pôde ser inicializado: $e');
+      _startupFailed = true;
     }
   }
 

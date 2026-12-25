@@ -9,6 +9,10 @@ class HouseMember extends Equatable {
   final int? defaultFixedAmountCents; // ex: 70000 (R$ 700,00) para modelo de aportes fixos
   final String? pixKey;
 
+  /// Quando saiu da casa; nulo para morador atual. Ex-morador só aparece no
+  /// fechamento do ciclo em que ainda tem algo a acertar.
+  final DateTime? leftAt;
+
   const HouseMember({
     required this.id,
     required this.name,
@@ -17,7 +21,10 @@ class HouseMember extends Equatable {
     this.defaultSplitPercent = 50.0,
     this.defaultFixedAmountCents,
     this.pixKey,
+    this.leftAt,
   });
+
+  bool get hasLeft => leftAt != null;
 
   HouseMember copyWith({
     String? id,
@@ -27,6 +34,7 @@ class HouseMember extends Equatable {
     double? defaultSplitPercent,
     int? defaultFixedAmountCents,
     String? pixKey,
+    DateTime? leftAt,
   }) {
     return HouseMember(
       id: id ?? this.id,
@@ -36,6 +44,7 @@ class HouseMember extends Equatable {
       defaultSplitPercent: defaultSplitPercent ?? this.defaultSplitPercent,
       defaultFixedAmountCents: defaultFixedAmountCents ?? this.defaultFixedAmountCents,
       pixKey: pixKey ?? this.pixKey,
+      leftAt: leftAt ?? this.leftAt,
     );
   }
 
@@ -48,5 +57,6 @@ class HouseMember extends Equatable {
         defaultSplitPercent,
         defaultFixedAmountCents,
         pixKey,
+        leftAt,
       ];
 }

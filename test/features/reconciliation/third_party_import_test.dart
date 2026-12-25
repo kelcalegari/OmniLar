@@ -11,13 +11,13 @@ import 'package:omni_lar/features/reconciliation/domain/services/statement_extra
 
 const _members = [
   HouseMember(id: '33333333-3333-4333-8333-333333333333', name: 'Kelvynn', defaultSplitPercent: 60),
-  HouseMember(id: '44444444-4444-4444-8444-444444444444', name: 'Cristiano', defaultSplitPercent: 40),
+  HouseMember(id: '44444444-4444-4444-8444-444444444444', name: 'Caio', defaultSplitPercent: 40),
 ];
 
-// Cartão do Cristiano, que comprou as marmitas
+// Cartão do Caio, que comprou as marmitas
 const _card = PaymentMethod(
   id: '22222222-2222-4222-8222-222222222222',
-  name: 'Nubank Cristiano',
+  name: 'Nubank Caio',
   type: PaymentMethodType.card,
   ownerMemberId: '44444444-4444-4444-8444-444444444444',
   closingDay: 28,
@@ -51,7 +51,7 @@ void main() {
   const schedule = CycleSchedule(1);
 
   group('Fatura com parte paga por terceiros', () {
-    // R$ 192 de marmitas: R$ 32 do Cristiano e R$ 160 de quem não mora na casa
+    // R$ 192 de marmitas: R$ 32 do Caio e R$ 160 de quem não mora na casa
     ImportSession marmitas() {
       final session = ImportSession.start(
         source: _card,

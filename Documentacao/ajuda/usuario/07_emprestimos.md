@@ -14,7 +14,7 @@ Um empréstimo registra dinheiro que um morador deve a outro, com ou sem parcela
 - Uma compra no cartão de um morador feita para outra pessoa pode ser lançada como empréstimo (também parcelada).
 
 ## Aceite e aprovação
-- **Aceite de quem deve**: um empréstimo lançado por outra pessoa fica fora do fechamento até o devedor aceitar. Quem criou a casa pode desligar isso em Ajustes › Divisão das despesas (Pedir aceite de quem deve); desligado, todo empréstimo já nasce aceito.
+- **Aceite de quem deve**: um empréstimo lançado por outra pessoa fica fora do fechamento e não recebe pagamentos até o devedor aceitar. Um pagamento feito pelo próprio devedor vale como aceite. Quem criou a casa pode desligar isso em Ajustes › Divisão das despesas (Pedir aceite de quem deve); desligado, todo empréstimo já nasce aceito.
 - **Aprovação por valor**: acima do limite da casa, o empréstimo só entra no fechamento depois que um administrador aprova. O limite fica em Ajustes › Divisão das despesas.
 
 ## Pagar

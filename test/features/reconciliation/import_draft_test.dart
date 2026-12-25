@@ -73,7 +73,7 @@ void main() {
           .splitLine('farm', const Money(20000))
           .withLine(session.lines[1].copyWith(title: 'Vestido'));
       session = session.withLine(
-        session.lines[2].copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'cristiano'),
+        session.lines[2].copyWith(destination: LineDestination.splitP2P, assignedMemberId: 'caio'),
       );
 
       final restored = ImportDraftCodec.fromJson(ImportDraftCodec.toJson(session), _card)!;
@@ -81,7 +81,7 @@ void main() {
       expect(restored.lines.map((l) => l.id), session.lines.map((l) => l.id));
       expect(restored.lines[0].installmentNumber, 2);
       expect(restored.lines[2].splitFrom, 'farm');
-      expect(restored.lines[2].assignedMemberId, 'cristiano');
+      expect(restored.lines[2].assignedMemberId, 'caio');
       expect(restored.invoiceDueDate, session.invoiceDueDate);
       expect(restored.invoicePaidByHouse, isTrue);
       expect(restored.decisions, {'mercado': MatchDecision.accepted});

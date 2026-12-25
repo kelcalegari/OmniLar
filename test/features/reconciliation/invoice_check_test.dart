@@ -17,7 +17,7 @@ import 'package:omni_lar/features/reconciliation/presentation/widgets/invoice_ch
 
 const _members = [
   HouseMember(id: 'kelvynn', name: 'Kelvynn Calegari', defaultSplitPercent: 60),
-  HouseMember(id: 'cristiano', name: 'Cristiano', defaultSplitPercent: 40),
+  HouseMember(id: 'caio', name: 'Caio', defaultSplitPercent: 40),
 ];
 
 const _categories = [ExpenseCategory(id: 'cat_casa', name: 'Casa', icon: 'home', colorHex: '#10B981')];
@@ -115,7 +115,7 @@ void main() {
       _check('p_tim', 'previa', 12, 6000, title: 'TIM', expense: 'e_tim'),
       _check('p_koch', 'previa', 26, 560, title: 'Koch', expense: 'e_koch'),
       _check('p_99', 'previa', 24, 490, title: 'Transporte 99 SAO PAULO BRA', expense: 'e_99'),
-      _check('p_outback', 'previa', 18, 1809, title: 'Outback', loan: 'l_previa', member: 'cristiano'),
+      _check('p_outback', 'previa', 18, 1809, title: 'Outback', loan: 'l_previa', member: 'caio'),
       _check('p_mercado', 'previa', 15, 2500, title: 'Mercado', expense: 'e_mercado'),
       _check('p_cinema', 'previa', 3, 4000, title: 'Cinema', expense: 'e_cinema'),
       _check('p_farmacia', 'previa', 9, 1500, title: 'Farmácia', expense: 'e_farmacia', alive: false),
@@ -125,7 +125,7 @@ void main() {
       _check('f_tim', 'fechada', 12, 6000, title: 'TIM*Tim', outcome: LineOutcome.ignored),
       _check('f_koch', 'fechada', 26, 560, title: 'KOCH HIPERMERCADO', outcome: LineOutcome.ignored),
       _check('f_99', 'fechada', 24, 480, title: '99*', expense: 'e_99_f'),
-      _check('f_outback', 'fechada', 18, 1890, title: 'OUTBACK', loan: 'l_fechada', member: 'cristiano'),
+      _check('f_outback', 'fechada', 18, 1890, title: 'OUTBACK', loan: 'l_fechada', member: 'caio'),
       // Importada antes da trava por data e valor: lançada de novo
       _check('f_mercado', 'fechada', 15, 2500, title: 'MERCADO', expense: 'e_mercado_f'),
       _check('f_nova', 'fechada', 30, 9900, title: 'Nova', expense: 'e_nova'),
@@ -238,16 +238,16 @@ void main() {
         await _confirm(repository, 'print inter.png', [
           _line('koch', 'Koch', 10000),
           _line('99', 'Transporte 99 SAO PAULO BRA', 490, day: 24),
-          _line('outback', 'Outback', 1809, day: 18, destination: LineDestination.splitP2P, member: 'cristiano'),
-          _line('mercado', 'Mercado', 2500, day: 15, destination: LineDestination.splitP2P, member: 'cristiano'),
+          _line('outback', 'Outback', 1809, day: 18, destination: LineDestination.splitP2P, member: 'caio'),
+          _line('mercado', 'Mercado', 2500, day: 15, destination: LineDestination.splitP2P, member: 'caio'),
         ]);
       });
       await withClock(Clock.fixed(DateTime(2026, 12, 6, 10)), () async {
         await _confirm(repository, 'fatura.pdf', [
           _line('koch', 'KOCH HIPERMERCADO', 10000),
           _line('99', '99*', 480, day: 24),
-          _line('outback', 'OUTBACK', 1890, day: 18, destination: LineDestination.splitP2P, member: 'cristiano'),
-          _line('mercado', 'MERCADO', 2500, day: 15, destination: LineDestination.splitP2P, member: 'cristiano'),
+          _line('outback', 'OUTBACK', 1890, day: 18, destination: LineDestination.splitP2P, member: 'caio'),
+          _line('mercado', 'MERCADO', 2500, day: 15, destination: LineDestination.splitP2P, member: 'caio'),
         ]);
       });
 

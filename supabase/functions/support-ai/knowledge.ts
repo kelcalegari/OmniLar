@@ -39,7 +39,7 @@ Em omnilar.web.app dá para abrir uma casa de exemplo sem cadastro. Uma faixa no
 - Quem foi convidado entra pelo seletor de casas › Entrar com código de convite. Código inválido ou expirado mostra erro: peça um novo.
 
 ## Papéis
-- **Dono** (quem criou a casa), **administradores** e **moradores**. O dono ou um admin pode tornar alguém administrador em Membros da Casa.
+- **Dono** (quem criou a casa), **administradores** e **moradores**. O dono ou um admin pode tornar alguém administrador em Membros da Casa. Só o dono dá ou tira o papel de dono e remove outro dono.
 - Administradores sempre podem tudo. Em Ajustes › Casa › Permissões dá para abrir a todos ou a moradores escolhidos estas ações: mudar os ajustes da casa, fechar o ciclo, reabrir um ciclo fechado, mudar o dia do ciclo, apagar categorias com despesas, emprestar do Caixa da Casa, informar o saldo inicial e ajustar a cota das caixinhas.
 
 ## Ciclo da casa
@@ -54,9 +54,9 @@ Em omnilar.web.app dá para abrir uma casa de exemplo sem cadastro. Uma faixa no
 Se a casa já tinha dinheiro guardado ou na conta quando começou a usar o app, um administrador informa em Ajustes › Divisão das despesas › Saldo inicial da casa. Ele vale como a sobra do primeiro ciclo.
 
 ## Sair, arquivar e excluir
-- **Sair da casa**: você deixa de ser morador; seu histórico financeiro continua para os outros. É preciso ter pelo menos uma casa ativa.
-- **Arquivar casa**: só quem criou a casa. Arquivar vale para todos os moradores: a casa some da lista de todos, eles recebem um aviso e o histórico e os relatórios ficam guardados. Quem criou pode desarquivar depois (a casa arquivada aparece nos Ajustes com o botão Desarquivar).
-- **Excluir casa definitivamente**: só o dono, pede para digitar o nome da casa e apaga tudo da casa para todos. Não dá para desfazer.
+- **Sair da casa**: você deixa de ser morador; seu histórico financeiro continua para os outros, e o que ficou a acertar (conta paga do bolso, parcela de empréstimo) entra no próximo fechamento. Para voltar, é preciso um convite novo. É preciso ter pelo menos uma casa ativa.
+- **Arquivar casa**: só quem criou a casa. Arquivar vale para todos os moradores: a casa some da lista de todos, eles recebem um aviso e o histórico e os relatórios ficam guardados. Casa arquivada não recebe lançamentos novos. Quem criou pode desarquivar depois (a casa arquivada aparece nos Ajustes com o botão Desarquivar).
+- **Excluir casa definitivamente**: só o dono, pede para digitar o nome da casa e apaga tudo da casa para todos (os comprovantes anexados saem em até um dia). Não dá para desfazer.
 
 ## Auditoria
 Ajustes › Aplicativo › Auditoria e Histórico da Casa mostra quem criou, editou ou excluiu cada lançamento.
@@ -118,7 +118,7 @@ O modelo de rateio diz quanto de cada despesa da casa fica com cada morador. A c
 - **Alertas de orçamento**: percentuais da média dos ciclos anteriores (ex.: 80, 100). Abaixo de 100 avisa ao chegar; de 100 em diante, ao passar.
 
 ## Mudar a divisão numa despesa só
-Ao lançar, escolha outra divisão (pela divisão da casa, percentuais, valores ou um responsável). Compra parcelada aceita percentual ou responsável, não valores fixos.
+Ao lançar, escolha outra divisão (pela divisão da casa, percentuais, valores ou um responsável). Se os valores não somarem o total da despesa (o valor mudou ou alguém saiu da casa), eles valem como proporção. Depois que a despesa entra num fechamento, a divisão dela não muda mais. Compra parcelada aceita percentual ou responsável, não valores fixos.
 
 ## Pagamento cruzado
 Se uma despesa é de um morador (pela categoria ou pela divisão) mas outro pagou do próprio bolso, o app registra e acerta a diferença no fechamento, sem precisar de empréstimo.
@@ -150,6 +150,7 @@ Fica em A Casa › Fechamento do Ciclo (também no botão +). No fim do ciclo, o
 - **Compensação de empréstimos**: as parcelas entre moradores que vencem no ciclo.
 - **O Veredito (Super Pix)**: quem paga quanto para quem, com a chave Pix e o "Pix copia e cola". Quem pagou pode tocar em **Já mandei o Pix** para avisar os outros.
 - **Auditar memória de cálculo**: a conta detalhada de cada morador.
+- **Quem saiu da casa** aparece enquanto tiver algo a acertar no ciclo: conta paga do bolso, parcela de empréstimo ou despesa de antes da saída dividida com ele. O resto é dividido só entre quem mora na casa.
 - Se todos os saldos estiverem zerados, nenhuma transferência é necessária.
 
 ## Antes de fechar
@@ -160,11 +161,13 @@ Fica em A Casa › Fechamento do Ciclo (também no botão +). No fim do ciclo, o
 
 ## Confirmar
 - Só o dono ou um administrador fecha o ciclo (a casa pode liberar em Permissões). O app pede para confirmar a identidade.
+- Fechar precisa de internet: o app confere os valores no servidor na hora e não usa a cópia guardada no aparelho.
 - A confirmação grava tudo de uma vez e marca as parcelas e faturas do ciclo como pagas. Empréstimos com o Caixa da Casa só ficam quitados aqui.
 - **Pagamento parcial** (Pagar Parcial): o morador paga agora só parte do Super Pix e o restante vira um **Acordo com o Lar**, uma dívida com o Caixa da Casa que aparece na aba Pessoal e é paga depois. Com pagamento parcial ao Caixa, a sobra não pode ser devolvida aos moradores: guarde numa caixinha ou deixe no Caixa.
 
 ## Reabrir
 - **Reabrir o ciclo** volta a aceitar lançamentos naquele ciclo. O que já foi acertado no fechamento anterior continua valendo.
+- Despesa de ciclo fechado não pode ser excluída nem ter valor, pagador ou divisão alterados. Título e observações podem.
 - Precisa de permissão (dono, admin ou quem a casa liberou).
 - Importar ou lançar algo num ciclo fechado: reabra o ciclo no Fechamento ou lance no ciclo atual como ajuste.
 
@@ -189,7 +192,7 @@ Um empréstimo registra dinheiro que um morador deve a outro, com ou sem parcela
 - Uma compra no cartão de um morador feita para outra pessoa pode ser lançada como empréstimo (também parcelada).
 
 ## Aceite e aprovação
-- **Aceite de quem deve**: um empréstimo lançado por outra pessoa fica fora do fechamento até o devedor aceitar. Quem criou a casa pode desligar isso em Ajustes › Divisão das despesas (Pedir aceite de quem deve); desligado, todo empréstimo já nasce aceito.
+- **Aceite de quem deve**: um empréstimo lançado por outra pessoa fica fora do fechamento e não recebe pagamentos até o devedor aceitar. Um pagamento feito pelo próprio devedor vale como aceite. Quem criou a casa pode desligar isso em Ajustes › Divisão das despesas (Pedir aceite de quem deve); desligado, todo empréstimo já nasce aceito.
 - **Aprovação por valor**: acima do limite da casa, o empréstimo só entra no fechamento depois que um administrador aprova. O limite fica em Ajustes › Divisão das despesas.
 
 ## Pagar
@@ -241,7 +244,7 @@ A importação lê a fatura do cartão ou o extrato da conta, compara com o que 
 
 - Onde: card **Importar fatura ou extrato** na aba A Casa, ou no menu de cada cartão e conta em Ajustes › Pagamentos e contas. No computador, dá para arrastar o arquivo para a tela.
 - Escolha primeiro o cartão ou a conta de origem. Sem cartão ou conta cadastrados, cadastre em Ajustes › Pagamentos e contas.
-- Formatos: **OFX e CSV** são lidos direto. **PDF e foto** são lidos por IA (precisam da permissão de IA e contam na cota diária); confira as linhas antes de confirmar. CSV com colunas desconhecidas: o app pergunta o que é cada coluna.
+- Formatos: **OFX e CSV** são lidos direto. **PDF e foto** são lidos por IA (precisam da permissão de IA e contam na cota diária); confira as linhas antes de confirmar. Quando a fatura mostra só dia e mês, o ano vem do vencimento: compra de dezembro em fatura de janeiro fica no ano anterior. CSV com colunas desconhecidas: o app pergunta o que é cada coluna.
 - Nada é gravado antes de você revisar. Cada linha pode ser da Casa, de um morador (vira empréstimo ou acerto) ou pessoal, e uma linha pode ser **dividida** em partes com destinos diferentes.
 - O app **concilia** com o que já foi lançado (mesma data e valor, com tolerâncias) e **aprende regras**: o que você decidiu para cada estabelecimento daquele cartão ou conta já vem assim na próxima importação. As tolerâncias ficam em Ajustes › Pagamentos e contas.
 - **Prévia e fatura fechada contam uma vez só**: dá para importar a prévia durante o mês e depois a fatura fechada; as linhas que já vieram aparecem como "Já veio em uma importação anterior" e não são lançadas de novo. Confira as que sobrarem: podem ser a mesma compra com valor lido diferente.
@@ -275,7 +278,7 @@ Botão + › Digitalizar com IA (Escanear Nota). O visor lê o QR Code da nota f
 - Fotos e arquivos vão para a IA do Google (Gemini) e não ficam guardados por ela. CPF, cartão e conta são mascarados nos textos.
 
 ## Limites de uso
-- Leituras de IA com a chave do app (escâner, importação por PDF ou foto e Assistente) têm cota diária **por casa**: 10 por dia no Free e 100 no Premium. Passou do limite, a mensagem "Limite de leituras de hoje" aparece: lance à mão ou espere o dia seguinte. No Assistente, o entendimento simples do app continua respondendo.
+- Leituras de IA com a chave do app (escâner, importação por PDF ou foto e Assistente) têm cota diária **por casa**: 10 por dia no Free e 100 no Premium. Passou do limite, a mensagem "Limite de leituras de hoje" aparece: lance à mão ou espere o dia seguinte (a cota renova à meia-noite de Brasília). Leitura que falha não gasta a cota. No Assistente, o entendimento simples do app continua respondendo.
 - **Chave própria (BYOK)**: em Ajustes › Aplicativo › Assistente IA › Chave de IA & Modelo, dá para cadastrar uma chave do Google AI Studio (gratuita em aistudio.google.com) e usar sem o limite do app. "Testar Conexão da Chave" confere. Remover a chave volta para a cota padrão. O modelo escolhido ali só vale com a chave própria: com a chave do app, quem decide o modelo é a administração do Omni Lar.
 - "A IA está ocupada" é temporário: tente de novo em instantes.
 
@@ -400,6 +403,7 @@ Ajustes › Aplicativo › Aparência & Tema: sistema, claro ou escuro. A troca 
 - Lançamentos simples, marcar e excluir itens de compras e tarefas entram numa fila e são enviados quando a conexão volta.
 - Escanear: boleto pelo visor, pela foto (código de barras) ou PDF com linha digitável funciona sem internet. Foto de cupom fica guardada e é lida pela IA quando a conexão volta.
 - Assistente: responde com o entendimento simples do app (Caixa, empréstimos, lista, agenda e comandos de despesa, aporte e item da lista).
+- Se aparecer "Não foi possível abrir o Omni Lar agora", confira a internet e toque em Tentar de novo.
 - Editar lançamentos, fechar o ciclo e importar precisam de internet.
 
 # Ajuda e feedback (suporte)
@@ -478,9 +482,11 @@ export const SUPPORT_TECH_KNOWLEDGE = `
 - **App**: Flutter (Android em APK e web em omnilar.web.app, instalável no iPhone como PWA). Estado com Bloc/Cubit, rotas com go_router, injeção com get_it. Código por feature em \`lib/features/*\` (admin, assistant, auth, calendar, capture, finance, home, notifications, p2p, projects, reconciliation, reports, routine, settings, settlement, shopping, support).
 - **Backend**: um projeto Supabase só (Postgres com RLS, Auth, Realtime, Storage e Edge Functions). Edge Functions: \`assistant\`, \`capture-read\` (foto/PDF por IA), \`nfce-read\` (consulta Sefaz), \`import-read\` (PDF/foto de fatura e sugestão de categoria), \`delete-account\`, \`notify\` (push FCM), \`support-ai\` (sugestão, resposta automática, pergunta da Central de ajuda e análise no admin) e \`support-purge\`. A Central de ajuda (\`/ajuda\`) lê os \`.md\` de \`Documentacao/ajuda/usuario/\` como assets do app; não depende de rede para mostrar os temas.
 - **Lido no app, sem servidor**: boleto (linha digitável e código de barras), OFX e CSV.
-- **IA**: Gemini, com a chave do app (cota por casa e por dia conforme o plano) ou a chave própria do usuário (BYOK, sem cota). Erros típicos: 429 (cota do dia), 503 (Gemini ocupado), modelo desativado pelo Google (404). Com a chave do app, o modelo é o escolhido no painel /admin › Configurações › Modelo da IA (padrão e, se quiser, um por uso), com a lista lida do Google. Se o modelo der 404, as funções trocam sozinhas por um parecido da lista atual e o painel mostra o aviso "O modelo X saiu do ar". Antes de chamar o Gemini, toda função confere \`ai_runtime_status()\` (migration 0134): interruptor geral, recursos desligados, teto de gasto do dia e do mês (horário de Brasília) e se quem tem chave própria continua. Cada chamada grava tokens de entrada, saída e cache e o custo estimado em US$ (\`ai_usage.cost_usd\`, \`support_ai_usage.cost_usd\`, tabela de preço em \`_shared/ai_pricing.ts\`); \`ai_usage.key_source\` separa a chave do app (\`app\`, entra no gasto) da chave própria (\`own\`). O app lê \`public_ai_status()\` para trocar os botões. Na Central (\`ask\`) e na resposta automática (\`answer\`), a IA recebe só os temas da base que têm a ver com a pergunta (visão geral + até 3 temas por palavras em comum; nenhuma em comum = perguntas frequentes), não a base inteira. Respostas seguras da Central ficam 7 dias em \`support_ai_answer_cache\` (só o hash da pergunta normalizada + versão da base); a repetição volta do cache com \`model = 'cache'\`, custo 0 e sem contar no limite diário.
-- **Fechamento**: o cálculo roda no app (\`global_clearing_engine.dart\`) e o banco confere e grava tudo numa transação (\`confirm_cycle_settlement\`). Se os dados mudaram desde o cálculo (\`settlement_data_version\`), o banco recusa e pede revisão. Ciclo fechado recusa despesa paga, aporte e alteração de valor, data, situação, pagador ou forma de pagamento.
+- **IA**: Gemini, com a chave do app (cota por casa e por dia conforme o plano) ou a chave própria do usuário (BYOK, sem cota). Erros típicos: 429 (cota do dia), 503 (Gemini ocupado), modelo desativado pelo Google (404). Com a chave do app, o modelo é o escolhido no painel /admin › Configurações › Modelo da IA (padrão e, se quiser, um por uso), com a lista lida do Google. Se o modelo der 404, as funções trocam sozinhas por um parecido da lista atual e o painel mostra o aviso "O modelo X saiu do ar". Antes de chamar o Gemini, toda função confere \`ai_runtime_status()\` (migration 0134): interruptor geral, recursos desligados, teto de gasto do dia e do mês (horário de Brasília) e se quem tem chave própria continua. A cota da casa é reservada no banco antes da chamada (\`reserve_ai_usage\`, migration 0136) e devolvida se a leitura falhar. Cada chamada grava tokens de entrada, saída e cache e o custo estimado em US$ (\`ai_usage.cost_usd\`, \`support_ai_usage.cost_usd\`, tabela de preço em \`_shared/ai_pricing.ts\`); \`ai_usage.key_source\` separa a chave do app (\`app\`, entra no gasto) da chave própria (\`own\`). O app lê \`public_ai_status()\` para trocar os botões. Na Central (\`ask\`) e na resposta automática (\`answer\`), a IA recebe só os temas da base que têm a ver com a pergunta (visão geral + até 3 temas por palavras em comum; nenhuma em comum = perguntas frequentes), não a base inteira. Respostas seguras da Central ficam 7 dias em \`support_ai_answer_cache\` (só o hash da pergunta normalizada + versão da base); a repetição volta do cache com \`model = 'cache'\`, custo 0 e sem contar no limite diário.
+- **Fechamento**: o cálculo roda no app (\`global_clearing_engine.dart\`) e o banco confere e grava tudo numa transação (\`confirm_cycle_settlement\`). Se os dados mudaram desde o cálculo (\`settlement_data_version\`), o banco recusa e pede revisão. Na releitura antes de gravar, o app não aceita a cópia local (\`OfflineSnapshot.requireServer\`). Ciclo fechado recusa despesa paga, aporte, exclusão e alteração de valor, data, situação, pagador, rateio ou forma de pagamento.
 - **Notificações**: o banco grava (\`enqueue_notification\`, gatilhos e \`pg_cron\`); a função \`notify\` só envia o push. Push ainda não foi confirmado chegando num aparelho real.
+- **Pagamentos e parcelas**: \`payments\`, \`payment_allocations\` e \`p2p_installments\` só são gravados pelas funções do banco (0136); gravação direta dá erro 42501.
+- **Limpeza**: \`support-purge\` roda uma vez por dia e apaga prints vencidos do suporte e comprovantes de casas excluídas.
 - **Realtime**: tarefas, compras, despesas, moradores, aportes, empréstimos e parcelas, caixinhas, eventos, notificações e status da conta.
 - **Sem internet**: cópia local cifrada para abrir o app e fila offline (\`lib/core/network/\`) para lançamentos simples, marcar e excluir itens e tarefas. Edição, fechamento e importação precisam de rede.
 - **Modo demo**: cada fonte de dados tem versão Supabase e versão de demonstração (\`Dynamic*DataSource\`). Na demo nada é salvo, a Sefaz não é consultada e o push não sai.
@@ -493,6 +499,7 @@ export const SUPPORT_TECH_KNOWLEDGE = `
 - **Competência das despesas**: compra no cartão conta pelo vencimento ou pagamento da fatura; despesa paga conta pela baixa; pendente atrasada é arrastada para os ciclos seguintes; despesa de projeto fica fora do Caixa e do fechamento da casa; ajuste de conciliação não entra no rateio.
 - **Ciclo**: dia de início de 1 a 31 (29 a 31 caem no último dia do mês curto). A troca do dia vale a partir do próximo ciclo e pode criar um ciclo de transição (mínimo configurável de 15 a 30 dias).
 - **Rateio**: percentual (cada despesa pelo rateio dela, sub-itens pelo rateio do item, opção por renda) ou aportes fixos (balde). Categoria com dono vai 100% para ele. No balde, o excedente é coberto pela sobra anterior, por caixinha ou por rateio (proporcional ao aporte ou igual); itens pessoais e despesas de responsável único são cobrados por cima do aporte.
+- **Ex-morador no fechamento**: entra com percentual 0 se pagou do bolso e não foi reembolsado, se tem parcela cobrada no ciclo, aporte ou rateio que o cita em despesa até o dia da saída (\`departed_members.dart\`). Regra que só cita quem saiu volta ao rateio padrão. Valores fixos que não somam o total valem como proporção.
 - **Pago do bolso**: despesa da casa paga com meio de um morador (\`paid_out_of_pocket\`) é reembolsada no fechamento e conta como aporte; não reembolsa de novo o que já entrou num fechamento anterior do mesmo ciclo. No Fôlego fica fora de "Despesas Pagas", na linha "Pago direto pelos moradores".
 - **Saldo próprio** (VA marcado como saldo próprio): conta como despesa da casa, mas não entra em rateio, reembolso nem Caixa.
 - **Fôlego**: aportes e entradas do ciclo menos despesas pagas e o que ainda vence no ciclo. Limites em \`houses.folego_params\`. Limite conhecido: se o morador aportar o valor cheio e for reembolsado no fechamento, no meio do ciclo o reembolso aparece como dinheiro livre.
@@ -519,6 +526,7 @@ Os registros já chegam limpos: tokens, e-mails, CPF, cartão, telefone, boleto 
 - **PostgrestException / código 42501 / "row-level security"**: a pessoa tentou algo que a RLS não deixa (não é admin, não é da casa, casa arquivada).
 - **Mensagem sobre plano ("No plano Free...")**: limite de casas, moradores ou projetos do plano, vindo do banco.
 - **"settlement_data_version" ou pedido de revisão no fechamento**: alguém lançou algo enquanto o fechamento estava aberto; recarregar e fechar de novo.
+- **"Não foi possível abrir o Omni Lar agora"**: o Supabase não inicializou no aparelho. Antes o app abria com dados de demonstração nesse caso.
 - **Ciclo fechado**: tentativa de lançar, editar ou importar em ciclo fechado. Resolver reabrindo o ciclo ou lançando ajuste no ciclo atual.
 - **429 / "limite de leituras"**: cota diária de IA da casa. **503 / "ocupada"**: Gemini sobrecarregado, temporário. **404 do Gemini**: modelo desativado; a IA troca sozinha por outro e o aviso aparece em /admin › Configurações › Modelo da IA (escolher outro e salvar tira o aviso).
 - **"Falha 0" ou "a conexão com o servidor caiu antes da resposta"**: o app perdeu a conexão antes de a função responder. Na IA do suporte isso acontecia quando o modelo escolhido (os maiores, que "pensam" antes de responder) levava mais de um minuto com o prompt da análise. Agora a IA do suporte pede raciocínio baixo, para cada chamada no tempo (análise 35 s) e, se o modelo escolhido estourar, refaz a análise com o modelo rápido padrão e avisa no topo da análise. Se o aviso aparecer sempre, escolha um modelo mais rápido em /admin › Configurações › Modelo da IA. A causa de cada falha fica em \`support_ai_usage.error\` (com modelo e tempo).

@@ -3,9 +3,13 @@ import { corsHeaders } from '../_shared/cors.ts';
 import { GeminiProvider, ChatMessagePart } from '../_shared/ai_provider.ts';
 import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { maskSensitiveData } from '../_shared/mask.ts';
-import { checkAiDailyQuota, recordAiUsage } from '../_shared/usage.ts';
+import { recordAiUsage, reserveAiQuota } from '../_shared/usage.ts';
 import { AiDisabledError, aiDisabledBody, requireAiAllowed } from '../_shared/ai_gate.ts';
 import { HttpError, requireHouseMember } from '../_shared/auth.ts';
+
+// Limites do que vai para a IA: acima disso o texto é cortado
+const MAX_MESSAGE_CHARS = 4_000;
+const MAX_CONTEXT_CHARS = 30_000;
 
 interface AssistantActionProposalPayload {
   id: string;
@@ -89,6 +93,9 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  // Preenchido quando o pedido vai para a IA, para registrar a falha
+  let failedUsage: Parameters<typeof recordAiUsage>[0] | undefined;
+
   try {
     const body = await req.json();
     const {
@@ -109,7 +116,7 @@ serve(async (req) => {
     }
 
     // Identidade e casa vêm do JWT e do banco, nunca do corpo da requisição
-    const { userId: memberId, houseId, supabaseClient } = await requireHouseMember(
+    const { userId: memberId, houseId } = await requireHouseMember(
       req,
       requestedHouseId,
     );
@@ -125,12 +132,7 @@ serve(async (req) => {
     await requireAiAllowed('assistant', hasCustomKey);
 
     // 2. Verificação de cota diária (plano gratuito do sistema)
-    const quotaCheck = await checkAiDailyQuota(
-      supabaseClient,
-      houseId,
-      memberId,
-      hasCustomKey,
-    );
+    const quotaCheck = await reserveAiQuota(houseId, memberId, 'assistant', hasCustomKey);
 
     if (!quotaCheck.allowed) {
       await recordAiUsage({
@@ -148,8 +150,6 @@ serve(async (req) => {
             'A cota diária gratuita do assistente para esta casa foi atingida. ' +
             'Adicione sua chave gratuita do Google AI Studio em Ajustes > Assistente IA para continuar utilizando sem limites.',
           rateLimited: true,
-          currentCount: quotaCheck.currentCount,
-          limit: quotaCheck.limit,
         }),
         { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
@@ -160,14 +160,23 @@ serve(async (req) => {
     const provider = hasCustomKey
       ? new GeminiProvider(effectiveApiKey, effectiveModel)
       : new GeminiProvider(undefined, await appModelFor('assistant'), { onModelFallback: fallbackRecorder('assistant') });
+    failedUsage = {
+      houseId,
+      memberId,
+      feature: 'assistant',
+      model: provider.effectiveModel,
+      ownKey: hasCustomKey,
+      status: 'error',
+      reservationId: quotaCheck.reservationId,
+    };
 
     // 4. Mascaramento de dados sensíveis na mensagem do usuário
-    const sanitizedMessage = maskSensitiveData(message);
+    const sanitizedMessage = maskSensitiveData(message.slice(0, MAX_MESSAGE_CHARS));
 
     // 5. Montagem do prompt com contexto da casa
     let systemInstruction = SYSTEM_PROMPT;
     if (contextSummary && typeof contextSummary === 'string') {
-      systemInstruction += `\n\nCONTEXTO ATUAL DA CASA FORNECIDO PELO APP:\n${maskSensitiveData(contextSummary)}`;
+      systemInstruction += `\n\nCONTEXTO ATUAL DA CASA FORNECIDO PELO APP:\n${maskSensitiveData(contextSummary.slice(0, MAX_CONTEXT_CHARS))}`;
     }
 
     const contents: ChatMessagePart[] = [];
@@ -176,7 +185,7 @@ serve(async (req) => {
         if (item.role === 'user' || item.role === 'model') {
           contents.push({
             role: item.role,
-            text: maskSensitiveData(item.text || item.content || ''),
+            text: maskSensitiveData(String(item.text || item.content || '').slice(0, MAX_MESSAGE_CHARS)),
           });
         }
       }
@@ -205,6 +214,7 @@ serve(async (req) => {
     }
 
     // 7. Registro de uso
+    failedUsage = undefined;
     await recordAiUsage({
       houseId,
       memberId,
@@ -213,6 +223,7 @@ serve(async (req) => {
       usage: aiResponse.usage,
       ownKey: hasCustomKey,
       status: 'success',
+      reservationId: quotaCheck.reservationId,
     });
 
     return new Response(
@@ -254,5 +265,8 @@ serve(async (req) => {
       }),
       { status: isQuota ? 429 : 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
+  } finally {
+    // Não houve leitura: fica registrado e a vaga na cota volta
+    if (failedUsage) await recordAiUsage(failedUsage);
   }
 });

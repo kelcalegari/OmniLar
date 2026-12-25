@@ -69,7 +69,7 @@ class _PartialPaymentDialogState extends State<PartialPaymentDialog> {
     final initRes = widget.initialResolution;
     if (initRes != null && initRes.isPartialPayment) {
       _amountController = TextEditingController(
-        text: (initRes.amountPaid.cents / 100).toStringAsFixed(2),
+        text: initRes.amountPaid.format(includeSymbol: false),
       );
       _selectedAction = initRes.shortfallAction;
       _installmentsCount = initRes.loanInstallmentsCount;
@@ -80,7 +80,7 @@ class _PartialPaymentDialogState extends State<PartialPaymentDialog> {
       // Sugere pagar metade arredondada como ponto de partida
       final halfCents = (widget.transfer.amount.cents / 2).round();
       _amountController = TextEditingController(
-        text: (halfCents / 100).toStringAsFixed(2),
+        text: Money(halfCents).format(includeSymbol: false),
       );
       // Padrão da casa; cobrir com caixinha só se houver caixinha
       final preferred = widget.defaultShortfallAction;
@@ -267,7 +267,7 @@ class _PartialPaymentDialogState extends State<PartialPaymentDialog> {
                           ),
                           inputFormatters: [
                             FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d+[\.,]?\d{0,2}'),
+                              RegExp(r'[\d.,]'),
                             ),
                           ],
                           decoration: InputDecoration(

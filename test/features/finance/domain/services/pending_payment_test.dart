@@ -52,7 +52,7 @@ HouseExpense _bill({
     date: dueDate,
     dueDate: dueDate,
     categoryId: 'cat',
-    paidByMemberId: 'cristiano',
+    paidByMemberId: 'caio',
     paymentMethodId: method,
     splitRule: const SplitRule.percentage(null),
     status: ExpenseStatus.pending,

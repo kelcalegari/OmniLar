@@ -50,6 +50,18 @@ List<Map<String, dynamic>> splitRuleRows(HouseExpense expense) {
   return rows;
 }
 
+/// Se as linhas gravadas de `split_rules` já são as que seriam gravadas.
+bool sameSplitRules(List<Map<String, dynamic>> saved, List<Map<String, dynamic>> wanted) {
+  const columns = ['percentage_basis_points', 'fixed_amount_cents', 'calculated_cents'];
+  if (saved.length != wanted.length) return false;
+  final byMember = {for (final row in saved) row['member_id']: row};
+  return wanted.every((row) {
+    final current = byMember[row['member_id']];
+    return current != null &&
+        columns.every((c) => (current[c] as num?)?.toInt() == (row[c] as num?)?.toInt());
+  });
+}
+
 /// Despesa completa (linha, sub-itens e rateio) no formato da RPC
 /// `create_house_expense`, que grava tudo em uma transação.
 Map<String, dynamic> houseExpensePayload(

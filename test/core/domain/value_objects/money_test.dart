@@ -45,6 +45,10 @@ void main() {
       expect(Money.parse('R\$ 1.250,50').cents, 125050);
       expect(Money.parse('1250,50').cents, 125050);
       expect(Money.parse('1250.50').cents, 125050);
+      expect(Money.parse('1.250').cents, 125000);
+      expect(Money.parse('R\$ 12.500').cents, 1250000);
+      expect(Money.parse('1.250.000').cents, 125000000);
+      expect(Money.parse('12.50').cents, 1250);
       expect(Money.parse('0').cents, 0);
       expect(Money.parse('').cents, 0);
     });

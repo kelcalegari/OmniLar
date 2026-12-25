@@ -124,6 +124,14 @@ serve(async (req) => {
     if (!action) throw new HttpError(400, 'Ação inválida.');
     ticketId = typeof body.ticketId === 'string' ? body.ticketId : null;
 
+    // Conta pendente ou suspensa fala com a equipe, mas não gasta IA
+    if (action !== 'analyze') {
+      const { data: active, error: activeError } = await userClient.rpc('is_account_active');
+      if (activeError || active !== true) {
+        throw new HttpError(403, 'A IA do suporte atende contas liberadas. A equipe responde normalmente.');
+      }
+    }
+
     // Interruptor e teto de gasto do painel (migration 0134); o suporte usa só a chave do app
     const aiStatus = await requireAiAllowed(`support_${action}`, false);
 

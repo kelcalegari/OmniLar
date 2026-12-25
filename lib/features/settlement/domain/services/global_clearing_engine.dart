@@ -18,6 +18,7 @@ import '../entities/settlement_summary.dart';
 import '../entities/super_pix_transfer.dart';
 import '../../../finance/domain/services/exclusive_charges.dart';
 import '../../../finance/domain/services/self_funded_expenses.dart';
+import 'departed_members.dart';
 
 class GlobalClearingEngine {
   const GlobalClearingEngine();
@@ -70,6 +71,31 @@ class GlobalClearingEngine {
         .where((e) => SelfFundedExpenses.isSelfFunded(e, selfFundedMethodIds))
         .fold<int>(0, (acc, e) => acc + e.amount.cents);
 
+    // Ex-morador entra só no que é dele (conta paga do bolso, empréstimo e
+    // rateio que o cita). O que se divide entre todos fica com quem mora na casa.
+    final residents = members.where((m) => !m.hasLeft).toList();
+    final residentIds = [for (final m in residents) m.id];
+    final defaultPercentages = <String, double>{
+      for (final m in residents) m.id: m.defaultSplitPercent,
+    };
+    // Quem pode responder por uma despesa desta data
+    List<String> idsAnsweringFor(DateTime date) =>
+        [for (final m in members) if (answersForExpense(m, date)) m.id];
+    // Regra que só cita quem não responde mais pela despesa volta ao rateio padrão
+    ({SplitRule rule, List<String> memberIds}) resolveSplit(SplitRule rule, DateTime date) {
+      final isHouseDefault = rule.type == SplitType.percentage && (rule.percentages ?? const {}).isEmpty;
+      if (isHouseDefault) {
+        return (rule: SplitRule.percentage(defaultPercentages), memberIds: residentIds);
+      }
+      final named = membersNamedInRule(rule);
+      if (named.isEmpty) return (rule: rule, memberIds: residentIds);
+      final eligible = idsAnsweringFor(date);
+      if (!named.any(eligible.contains)) {
+        return (rule: SplitRule.percentage(defaultPercentages), memberIds: residentIds);
+      }
+      return (rule: rule, memberIds: eligible);
+    }
+
     // 1. Total de despesas da casa no ciclo (as que saem dos aportes)
     final totalExpensesCents = expenses.fold<int>(
       0,
@@ -112,14 +138,14 @@ class GlobalClearingEngine {
       String ruleDescription, {
       String title = 'Sobra do Caixa abatida',
     }) {
-      if (cents <= 0 || members.isEmpty) return;
+      if (cents <= 0 || residents.isEmpty) return;
       final totalWeight = weights.values.fold<int>(0, (acc, w) => acc + w);
       if (totalWeight <= 0) return;
       final allocations = SplitRule.percentage({
         for (final e in weights.entries) e.key: e.value * 100 / totalWeight,
       }).calculateAllocations(
         totalAmount: Money(cents),
-        memberIds: members.map((m) => m.id).toList(),
+        memberIds: residentIds,
       );
       for (final entry in allocations.entries) {
         final due = contributionTargets[entry.key]?.cents ?? 0;
@@ -183,7 +209,6 @@ class GlobalClearingEngine {
 
       // Sub-itens pessoais de despesas compostas não saem do balde: são cobrados
       // do responsável por cima do aporte fixo.
-      final memberIds = members.map((m) => m.id).toList();
       int personalItemsCents = 0;
       for (final expense in expenses) {
         for (final item in expense.items) {
@@ -194,7 +219,7 @@ class GlobalClearingEngine {
               item.splitRule?.type != SplitType.categoryOwner;
           final allocations = itemRule.calculateAllocations(
             totalAmount: item.amount,
-            memberIds: memberIds,
+            memberIds: idsAnsweringFor(expense.date),
           );
           for (final entry in allocations.entries) {
             if (entry.value.cents <= 0) continue;
@@ -230,7 +255,7 @@ class GlobalClearingEngine {
         if (expense.items.isNotEmpty ||
             expense.splitRule.type != SplitType.categoryOwner ||
             ownerId == null ||
-            !memberIds.contains(ownerId) ||
+            !idsAnsweringFor(expense.date).contains(ownerId) ||
             expense.amount.cents <= 0) {
           continue;
         }
@@ -308,7 +333,7 @@ class GlobalClearingEngine {
         if (part.rule == OpeningBalanceRule.reduceQuotas) {
           applyOpeningBalanceToTargets(
             freeCents[i] - onExcessCents,
-            {for (final m in members) m.id: customContributionTargets[m.id]?.cents ?? 0},
+            {for (final m in residents) m.id: customContributionTargets[m.id]?.cents ?? 0},
             'Rateio proporcional ao aporte fixo',
             title: abatementTitle(part),
           );
@@ -319,17 +344,17 @@ class GlobalClearingEngine {
       deficitCoveredCents = vaultCents < bucketDeficitCents ? vaultCents : bucketDeficitCents;
 
       final deficitToSplit = Money(bucketDeficitCents - deficitCoveredCents);
-      if (deficitToSplit.cents > 0 && members.isNotEmpty) {
+      if (deficitToSplit.cents > 0 && residents.isNotEmpty) {
         final proportional = deficitSplit == DeficitSplit.proportional && bucketCents > 0;
         final rule = proportional
             ? SplitRule.percentage({
-                for (final m in members)
+                for (final m in residents)
                   m.id: (customContributionTargets[m.id]?.cents ?? 0) * 100 / bucketCents,
               })
             : const SplitRule.percentage(null);
         final allocations = rule.calculateAllocations(
           totalAmount: deficitToSplit,
-          memberIds: members.map((m) => m.id).toList(),
+          memberIds: residentIds,
         );
         for (final entry in allocations.entries) {
           if (entry.value.cents <= 0) continue;
@@ -351,11 +376,6 @@ class GlobalClearingEngine {
         }
       }
     } else {
-      final memberIds = members.map((m) => m.id).toList();
-      final defaultPercentages = <String, double>{
-        for (final m in members) m.id: m.defaultSplitPercent,
-      };
-
       final Map<String, int> targetCentsMap = {
         for (final m in members) m.id: 0,
       };
@@ -364,26 +384,25 @@ class GlobalClearingEngine {
         if (expense.isItemized) {
           // Despesa composta: reparte cada sub-item individualmente
           for (final item in expense.items) {
-            final SplitRule itemRule =
-                item.splitRule ??
-                (item.responsibleMemberId != null
-                    ? SplitRule.singleResponsible(item.responsibleMemberId!)
-                    : (expense.splitRule.type == SplitType.percentage &&
-                              (expense.splitRule.percentages == null ||
-                                  expense.splitRule.percentages!.isEmpty)
-                          ? SplitRule.percentage(defaultPercentages)
-                          : expense.splitRule));
+            final (rule: itemRule, memberIds: itemMemberIds) = resolveSplit(
+              item.splitRule ??
+                  (item.responsibleMemberId != null
+                      ? SplitRule.singleResponsible(item.responsibleMemberId!)
+                      : expense.splitRule),
+              expense.date,
+            );
 
             final allocations = itemRule.calculateAllocations(
               totalAmount: item.amount,
-              memberIds: memberIds,
+              memberIds: itemMemberIds,
             );
             for (final entry in allocations.entries) {
               if (entry.value.cents > 0) {
                 targetCentsMap[entry.key] =
                     (targetCentsMap[entry.key] ?? 0) + entry.value.cents;
-                final isPersonalItem = item.responsibleMemberId != null ||
-                    item.splitRule?.type == SplitType.categoryOwner;
+                final isPersonalItem = itemRule.type == SplitType.categoryOwner &&
+                    (item.responsibleMemberId != null ||
+                        item.splitRule?.type == SplitType.categoryOwner);
                 final ruleDesc = isPersonalItem
                     ? 'Item pessoal exclusivo'
                     : 'Sub-item rateado (${itemRule.type.name})';
@@ -407,16 +426,12 @@ class GlobalClearingEngine {
           }
         } else {
           // Despesa simples: usa a regra da despesa ou os percentuais padrão dos membros
-          final SplitRule effectiveRule =
-              (expense.splitRule.type == SplitType.percentage &&
-                  (expense.splitRule.percentages == null ||
-                      expense.splitRule.percentages!.isEmpty))
-              ? SplitRule.percentage(defaultPercentages)
-              : expense.splitRule;
+          final (rule: effectiveRule, memberIds: expenseMemberIds) =
+              resolveSplit(expense.splitRule, expense.date);
 
           final allocations = effectiveRule.calculateAllocations(
             totalAmount: expense.amount,
-            memberIds: memberIds,
+            memberIds: expenseMemberIds,
           );
           for (final entry in allocations.entries) {
             if (entry.value.cents > 0) {
@@ -487,7 +502,7 @@ class GlobalClearingEngine {
         if (part.rule != OpeningBalanceRule.reduceQuotas) continue;
         applyOpeningBalanceToTargets(
           freeCents[i],
-          {for (final m in members) m.id: (m.defaultSplitPercent * 100).round()},
+          {for (final m in residents) m.id: (m.defaultSplitPercent * 100).round()},
           'Rateio pelo percentual padrão',
           title: abatementTitle(part),
         );
@@ -498,7 +513,7 @@ class GlobalClearingEngine {
     // do aporte de cada um. O que um fechamento anterior deste ciclo já devolveu
     // continua abatido; a sobra nova só é devolvida se essa for a opção escolhida.
     final refundWeights = <String, int>{
-      for (final m in members)
+      for (final m in residents)
         m.id: customContributionTargets != null
             ? (customContributionTargets[m.id]?.cents ?? 0)
             : (m.defaultSplitPercent * 100).round(),
@@ -506,7 +521,7 @@ class GlobalClearingEngine {
     // Aporte devido antes de qualquer devolução de sobra
     final dueBeforeRefund = Map<String, Money>.of(contributionTargets);
     void refundToMembers(int cents, String title) {
-      if (cents <= 0 || members.isEmpty) return;
+      if (cents <= 0 || residents.isEmpty) return;
       final totalWeight = refundWeights.values.fold<int>(0, (acc, w) => acc + w);
       final rule = totalWeight > 0
           ? SplitRule.percentage({
@@ -515,7 +530,7 @@ class GlobalClearingEngine {
           : const SplitRule.percentage(null);
       final allocations = rule.calculateAllocations(
         totalAmount: Money(cents),
-        memberIds: members.map((m) => m.id).toList(),
+        memberIds: residentIds,
       );
       for (final entry in allocations.entries) {
         if (entry.value.cents <= 0) continue;
@@ -583,10 +598,7 @@ class GlobalClearingEngine {
     // Total de parcelas P2P que vencem neste ciclo
     int totalP2PClearedCents = 0;
     for (final loan in loans) {
-      if (!memberIdsSet.contains(loan.lenderMemberId) &&
-          !memberIdsSet.contains(loan.borrowerMemberId)) {
-        continue;
-      }
+      if (!canChargeLoan(loan, memberIdsSet)) continue;
       // Sem prazo ou fora do ciclo nunca entram no fechamento (RN01);
       // parcelas atrasadas de ciclos anteriores entram junto com as do ciclo.
       for (final installment in loan.installmentsChargedIn(cycle)) {
@@ -658,6 +670,7 @@ class GlobalClearingEngine {
       int p2pBorrowedCents = 0;
 
       for (final loan in loans) {
+        if (!canChargeLoan(loan, memberIdsSet)) continue;
         // Parcelas em aberto cobradas neste fechamento (do ciclo ou atrasadas)
         for (final installment in loan.installmentsChargedIn(cycle)) {
           final remainingCents = installment.remainingAmount.cents;

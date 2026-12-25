@@ -10,7 +10,7 @@
 - Quem foi convidado entra pelo seletor de casas › Entrar com código de convite. Código inválido ou expirado mostra erro: peça um novo.
 
 ## Papéis
-- **Dono** (quem criou a casa), **administradores** e **moradores**. O dono ou um admin pode tornar alguém administrador em Membros da Casa.
+- **Dono** (quem criou a casa), **administradores** e **moradores**. O dono ou um admin pode tornar alguém administrador em Membros da Casa. Só o dono dá ou tira o papel de dono e remove outro dono.
 - Administradores sempre podem tudo. Em Ajustes › Casa › Permissões dá para abrir a todos ou a moradores escolhidos estas ações: mudar os ajustes da casa, fechar o ciclo, reabrir um ciclo fechado, mudar o dia do ciclo, apagar categorias com despesas, emprestar do Caixa da Casa, informar o saldo inicial e ajustar a cota das caixinhas.
 
 ## Ciclo da casa
@@ -25,9 +25,9 @@
 Se a casa já tinha dinheiro guardado ou na conta quando começou a usar o app, um administrador informa em Ajustes › Divisão das despesas › Saldo inicial da casa. Ele vale como a sobra do primeiro ciclo.
 
 ## Sair, arquivar e excluir
-- **Sair da casa**: você deixa de ser morador; seu histórico financeiro continua para os outros. É preciso ter pelo menos uma casa ativa.
-- **Arquivar casa**: só quem criou a casa. Arquivar vale para todos os moradores: a casa some da lista de todos, eles recebem um aviso e o histórico e os relatórios ficam guardados. Quem criou pode desarquivar depois (a casa arquivada aparece nos Ajustes com o botão Desarquivar).
-- **Excluir casa definitivamente**: só o dono, pede para digitar o nome da casa e apaga tudo da casa para todos. Não dá para desfazer.
+- **Sair da casa**: você deixa de ser morador; seu histórico financeiro continua para os outros, e o que ficou a acertar (conta paga do bolso, parcela de empréstimo) entra no próximo fechamento. Para voltar, é preciso um convite novo. É preciso ter pelo menos uma casa ativa.
+- **Arquivar casa**: só quem criou a casa. Arquivar vale para todos os moradores: a casa some da lista de todos, eles recebem um aviso e o histórico e os relatórios ficam guardados. Casa arquivada não recebe lançamentos novos. Quem criou pode desarquivar depois (a casa arquivada aparece nos Ajustes com o botão Desarquivar).
+- **Excluir casa definitivamente**: só o dono, pede para digitar o nome da casa e apaga tudo da casa para todos (os comprovantes anexados saem em até um dia). Não dá para desfazer.
 
 ## Auditoria
 Ajustes › Aplicativo › Auditoria e Histórico da Casa mostra quem criou, editou ou excluiu cada lançamento.

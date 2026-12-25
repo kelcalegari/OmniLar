@@ -18,7 +18,7 @@ import 'package:omni_lar/features/reconciliation/domain/services/installment_pur
 
 const _members = [
   HouseMember(id: 'kelvynn', name: 'Kelvynn Calegari', defaultSplitPercent: 60),
-  HouseMember(id: 'cristiano', name: 'Cristiano', defaultSplitPercent: 40),
+  HouseMember(id: 'caio', name: 'Caio', defaultSplitPercent: 40),
 ];
 
 const _categories = [
@@ -102,7 +102,7 @@ void main() {
       expect(house.expenses.map((e) => e.description).toSet(), {'Frost free, para a cozinha'});
       expect(house.expenses.first.notes, contains('lançada à mão'));
 
-      final loans = build(debtor: 'cristiano').loans;
+      final loans = build(debtor: 'caio').loans;
       expect(loans.first.description, 'Parcela 1 de 3 no Cartão Magalu\nFrost free, para a cozinha');
     });
   });

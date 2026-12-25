@@ -3,12 +3,14 @@ import { corsHeaders } from '../_shared/cors.ts';
 import { GeminiBusyError, GeminiProvider, GeminiQuotaExhaustedError } from '../_shared/ai_provider.ts';
 import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { maskSensitiveData } from '../_shared/mask.ts';
-import { checkAiDailyQuota, recordAiUsage } from '../_shared/usage.ts';
+import { recordAiUsage, reserveAiQuota } from '../_shared/usage.ts';
 import { AiDisabledError, aiDisabledBody, requireAiAllowed } from '../_shared/ai_gate.ts';
 import { HttpError, requireHouseMember } from '../_shared/auth.ts';
 
 // ~7,5 MB de arquivo em base64
 const MAX_IMAGE_BASE64_CHARS = 10_000_000;
+// Texto extraído no aparelho: acima disso é cortado
+const MAX_OCR_TEXT_CHARS = 60_000;
 
 export interface DocumentItemProposal {
   title: string;
@@ -137,9 +139,9 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
-  // Preenchido depois da autenticaÃ§Ã£o, para registrar o uso quando a IA falha
+  // Preenchido depois da autenticação, para registrar o uso quando a IA falha
   let usageContext:
-    | { houseId: string; userId: string; model: string; ownKey: boolean }
+    | { houseId: string; userId: string; model: string; ownKey: boolean; reservationId?: string }
     | undefined;
 
   try {
@@ -153,7 +155,7 @@ serve(async (req) => {
       houseId: requestedHouseId,
     } = body;
 
-    const { userId, houseId, supabaseClient } = await requireHouseMember(req, requestedHouseId);
+    const { userId, houseId } = await requireHouseMember(req, requestedHouseId);
 
     if (!imageBase64 && !ocrRawText) {
       return new Response(
@@ -181,7 +183,7 @@ serve(async (req) => {
     await requireAiAllowed('capture', hasCustomKey);
 
     // Cota diária da casa (só quando usa a chave do sistema)
-    const quotaCheck = await checkAiDailyQuota(supabaseClient, houseId, userId, hasCustomKey);
+    const quotaCheck = await reserveAiQuota(houseId, userId, 'capture', hasCustomKey);
     if (!quotaCheck.allowed) {
       await recordAiUsage({
         houseId,
@@ -208,11 +210,11 @@ serve(async (req) => {
     const provider = hasCustomKey
       ? new GeminiProvider(effectiveApiKey, effectiveModel)
       : new GeminiProvider(undefined, await appModelFor('capture'), { onModelFallback: fallbackRecorder('capture') });
-    usageContext = { houseId, userId, model: provider.effectiveModel, ownKey: hasCustomKey };
+    usageContext = { houseId, userId, model: provider.effectiveModel, ownKey: hasCustomKey, reservationId: quotaCheck.reservationId };
 
     let fullPrompt = OCR_PROMPT;
     if (ocrRawText) {
-      const sanitizedText = maskSensitiveData(ocrRawText);
+      const sanitizedText = maskSensitiveData(String(ocrRawText).slice(0, MAX_OCR_TEXT_CHARS));
       fullPrompt += `\n\nTEXTO BRUTO PRÉ-EXTRAÍDO VIA OCR NATIVO DO DISPOSITIVO:\n${sanitizedText}`;
     }
 
@@ -223,6 +225,7 @@ serve(async (req) => {
     );
 
     const result = response.data;
+    usageContext = undefined;
 
     await recordAiUsage({
       houseId,
@@ -232,6 +235,7 @@ serve(async (req) => {
       usage: response.usage,
       ownKey: hasCustomKey,
       status: 'success',
+      reservationId: quotaCheck.reservationId,
     });
 
     // Descontos negativos viram abatimento nos itens (o banco exige amount_cents > 0)
@@ -258,7 +262,7 @@ serve(async (req) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-    // Limite do Gemini ou serviÃ§o sobrecarregado: o app decide entre esperar e tentar de novo ou preencher Ã  mÃ£o
+    // Limite do Gemini ou serviço sobrecarregado: o app decide entre esperar e tentar de novo ou preencher à mão
     if (error instanceof GeminiQuotaExhaustedError || error instanceof GeminiBusyError) {
       const isQuota = error instanceof GeminiQuotaExhaustedError;
       if (usageContext) {
@@ -269,6 +273,7 @@ serve(async (req) => {
           model: usageContext.model,
           ownKey: usageContext.ownKey,
           status: isQuota ? 'rate_limited' : 'error',
+          reservationId: usageContext.reservationId,
         });
       }
       const waitHeader: Record<string, string> =
@@ -293,6 +298,19 @@ serve(async (req) => {
         JSON.stringify({ success: false, error: error.message }),
         { status: error.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
+    }
+
+    // Outra falha da IA: fica registrada e a vaga na cota volta
+    if (usageContext) {
+      await recordAiUsage({
+        houseId: usageContext.houseId,
+        memberId: usageContext.userId,
+        feature: 'capture',
+        model: usageContext.model,
+        ownKey: usageContext.ownKey,
+        status: 'error',
+        reservationId: usageContext.reservationId,
+      });
     }
 
     return new Response(

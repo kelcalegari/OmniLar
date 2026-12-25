@@ -153,7 +153,7 @@ Coluna **Quando**: *na hora* (gatilho no banco) ou *agendada* (`pg_cron`). Colun
 ### 6.1. Casa
 | Tipo | Gatilho | Quem recebe | Exemplo | Quando | Peso |
 |---|---|---|---|---|---|
-| `member_joined` | Alguém entra pela casa com o convite | Moradores | "Cristiano entrou na Nossa Casa" | na hora | informativa |
+| `member_joined` | Alguém entra pela casa com o convite | Moradores | "Caio entrou na Nossa Casa" | na hora | informativa |
 | `member_left` | Morador sai ou é removido | Moradores (e quem saiu) | "Ana saiu da casa" | na hora | informativa |
 | `member_role_changed` | Papel muda (administrador) | O morador | "Você agora é administrador da Nossa Casa" | na hora | informativa |
 | `split_model_changed` | Modelo de rateio ou aporte fixo muda | Moradores | "O rateio da casa mudou para Aportes fixos" | na hora | essencial |
@@ -199,10 +199,10 @@ Coluna **Quando**: *na hora* (gatilho no banco) ou *agendada* (`pg_cron`). Colun
 | Tipo | Gatilho | Quem recebe | Exemplo | Quando | Peso |
 |---|---|---|---|---|---|
 | `loan_created` | Empréstimo criado com você como devedor (pede aceite) | Devedor | "Kelvynn registrou que você deve R$ 50,00. Aceitar?" | na hora | essencial |
-| `loan_accepted` / `loan_declined` | Devedor aceita ou recusa | Credor | "Cristiano aceitou o empréstimo de R$ 50,00" | na hora | informativa |
+| `loan_accepted` / `loan_declined` | Devedor aceita ou recusa | Credor | "Caio aceitou o empréstimo de R$ 50,00" | na hora | informativa |
 | `installment_due_soon` | Parcela vence em 3 dias e no dia (se não é cobrada no fechamento) | Devedor | "Parcela 2/3 a Kelvynn vence amanhã: R$ 100,00" | agendada | essencial |
 | `installment_overdue` | Parcela vencida (no dia seguinte e a cada 5 dias, até 3 vezes) | Devedor e credor | "Parcela 2/3 está vencida há 1 dia" | agendada | essencial |
-| `loan_payment` | Pagamento ou abatimento registrado | A outra parte | "Cristiano pagou R$ 100,00 do empréstimo" | na hora | informativa |
+| `loan_payment` | Pagamento ou abatimento registrado | A outra parte | "Caio pagou R$ 100,00 do empréstimo" | na hora | informativa |
 | `loan_paid_off` | Empréstimo quitado | As duas partes | "Empréstimo Conserto do carro quitado" | na hora | informativa |
 | `loan_forgiven` | Empréstimo perdoado | Devedor | "Kelvynn perdoou os R$ 300,00 restantes" | na hora | informativa |
 | `loan_renegotiated` | Renegociação feita | A outra parte | "Novas parcelas: 6x de R$ 50,00 a partir de 10/12" | na hora | essencial |
@@ -219,11 +219,11 @@ Coluna **Quando**: *na hora* (gatilho no banco) ou *agendada* (`pg_cron`). Colun
 | Tipo | Gatilho | Quem recebe | Exemplo | Quando | Peso |
 |---|---|---|---|---|---|
 | `task_assigned` | Tarefa atribuída por outro | Responsável | "Nova tarefa: Comprar pó de café, até sexta" | na hora | essencial |
-| `task_swap_requested` | Responsável pede troca | Quem criou | "Cristiano pediu para trocar Lavar o carro" | na hora | essencial |
+| `task_swap_requested` | Responsável pede troca | Quem criou | "Caio pediu para trocar Lavar o carro" | na hora | essencial |
 | `task_swap_answered` | Troca aprovada ou recusada | Quem pediu | "Kelvynn aprovou a troca" | na hora | informativa |
 | `task_due_soon` | Vence hoje | Responsável | "Lavar o carro vence hoje" | agendada | informativa |
 | `task_overdue` | Venceu sem conclusão (uma vez) | Responsável e quem criou | "Lavar o carro está atrasada" | agendada | essencial |
-| `task_completed` | Concluída por outro | Quem criou | "Cristiano concluiu Lavar o carro" | na hora | informativa |
+| `task_completed` | Concluída por outro | Quem criou | "Caio concluiu Lavar o carro" | na hora | informativa |
 
 ### 6.8. Agenda
 | Tipo | Gatilho | Quem recebe | Exemplo | Quando | Peso |

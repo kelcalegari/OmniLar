@@ -23,7 +23,7 @@ import 'package:omni_lar/features/reports/domain/services/upcoming_cycles_builde
 
 const _members = [
   HouseMember(id: 'kelvynn', name: 'Kelvynn Calegari', defaultSplitPercent: 60),
-  HouseMember(id: 'cristiano', name: 'Cristiano', defaultSplitPercent: 40),
+  HouseMember(id: 'caio', name: 'Caio', defaultSplitPercent: 40),
 ];
 
 const _categories = [
@@ -75,10 +75,10 @@ InstallmentPurchase _build({
       card: card ?? _card(),
       categoryId: 'cat_casa',
       paidByMemberId: 'kelvynn',
-      splitRule: const SplitRule.percentage({'kelvynn': 60, 'cristiano': 40}),
+      splitRule: const SplitRule.percentage({'kelvynn': 60, 'caio': 40}),
       firstNumber: firstNumber,
       debtorMemberId: debtor,
-      debtorName: debtor == null ? null : 'Cristiano',
+      debtorName: debtor == null ? null : 'Caio',
       now: DateTime(2026, 10, 5),
     );
 
@@ -143,7 +143,7 @@ void main() {
         categoryId: 'cat_casa',
         paidByMemberId: 'kelvynn',
         paymentMethodId: 'pm_magalu',
-        splitRule: const SplitRule.percentage({'kelvynn': 60, 'cristiano': 40}),
+        splitRule: const SplitRule.percentage({'kelvynn': 60, 'caio': 40}),
       );
       final parts = ExpensePaymentSplit.build(
         note: note,
@@ -179,7 +179,7 @@ void main() {
         categoryId: 'cat_casa',
         paidByMemberId: 'kelvynn',
         paymentMethodId: 'pm_caixa',
-        splitRule: const SplitRule.percentage({'kelvynn': 60, 'cristiano': 40}),
+        splitRule: const SplitRule.percentage({'kelvynn': 60, 'caio': 40}),
       );
 
       await repository.createInstallmentPurchase(
@@ -220,30 +220,30 @@ void main() {
     });
 
     test('do morador no cartão de outro morador: um empréstimo do dono em N parcelas', () {
-      final purchase = _build(card: _card(owner: 'kelvynn'), debtor: 'cristiano');
+      final purchase = _build(card: _card(owner: 'kelvynn'), debtor: 'caio');
       expect(purchase.expenses, isEmpty);
       final loan = purchase.loans.single;
       expect(loan.lenderMemberId, 'kelvynn');
-      expect(loan.borrowerMemberId, 'cristiano');
+      expect(loan.borrowerMemberId, 'caio');
       expect(loan.installmentsCount, 10);
       expect(loan.totalAmount.cents, 100000);
       expect(loan.firstDueDate, _october);
       expect(loan.houseFunding, isNull);
       expect(loan.installmentPlanIds, [purchase.plan.id]);
       expect(purchase.plan.destination, LineDestination.splitP2P);
-      expect(purchase.plan.assignedMemberId, 'cristiano');
+      expect(purchase.plan.assignedMemberId, 'caio');
       expect(purchase.plan.coveredByLoans, isTrue);
     });
 
     test('do morador no cartão da Casa: um empréstimo do Caixa por fatura', () {
-      final purchase = _build(debtor: 'cristiano');
+      final purchase = _build(debtor: 'caio');
       expect(purchase.loans, hasLength(10));
       expect(purchase.loans.every((l) => l.isHouseLender && l.installmentsCount == 1), isTrue);
       expect(purchase.loans.every((l) => l.houseFunding == HouseLoanFunding.cycle), isTrue);
       expect(purchase.loans.first.fundedOn, _october);
       expect(purchase.loans[1].fundedOn, _november);
       expect(purchase.loans[1].firstDueDate, _november);
-      expect(purchase.loans.first.title, 'Geladeira (1/10) — Cristiano');
+      expect(purchase.loans.first.title, 'Geladeira (1/10) — Caio');
     });
 
     test('compra já em andamento: só as parcelas que faltam, na fatura de cada uma', () {
@@ -264,7 +264,7 @@ void main() {
         date: DateTime(2026, 8, 20),
         firstNumber: 2,
         card: _card(owner: 'kelvynn'),
-        debtor: 'cristiano',
+        debtor: 'caio',
       );
       final loan = purchase.loans.single;
       expect(loan.totalAmount.cents, 20000);
@@ -352,7 +352,7 @@ void main() {
 
     test('do morador: a parcela já tem empréstimo e a fatura não lança outro', () async {
       final card = _card(owner: 'kelvynn');
-      await repository.createInstallmentPurchase(_build(card: card, debtor: 'cristiano'));
+      await repository.createInstallmentPurchase(_build(card: card, debtor: 'caio'));
 
       final session = await review(card, _october, [
         _line('a', _purchase, 'MAGAZINE LUIZA 01/10', 10000),
@@ -366,25 +366,25 @@ void main() {
 
   group('compra à vista que um morador deve', () {
     test('no cartão de outro morador: um empréstimo do dono, com a fatura da compra', () {
-      final purchase = _build(count: 1, card: _card(owner: 'kelvynn'), debtor: 'cristiano');
+      final purchase = _build(count: 1, card: _card(owner: 'kelvynn'), debtor: 'caio');
       expect(purchase.expenses, isEmpty);
       final loan = purchase.loans.single;
       expect(loan.lenderMemberId, 'kelvynn');
-      expect(loan.borrowerMemberId, 'cristiano');
+      expect(loan.borrowerMemberId, 'caio');
       expect(loan.installmentsCount, 1);
       expect(loan.totalAmount.cents, 100000);
       expect(loan.firstDueDate, _october);
-      expect(loan.title, 'Geladeira (à vista no Cartão Magalu) — Cristiano');
+      expect(loan.title, 'Geladeira (à vista no Cartão Magalu) — Caio');
       expect(purchase.plan.total, 1);
       expect(purchase.plan.coveredByLoans, isTrue);
     });
 
     test('no cartão da Casa: um empréstimo do Caixa do ciclo da fatura', () {
-      final loan = _build(count: 1, debtor: 'cristiano').loans.single;
+      final loan = _build(count: 1, debtor: 'caio').loans.single;
       expect(loan.isHouseLender, isTrue);
       expect(loan.houseFunding, HouseLoanFunding.cycle);
       expect(loan.fundedOn, _october);
-      expect(loan.title, 'Geladeira (à vista no Cartão Magalu) — Cristiano');
+      expect(loan.title, 'Geladeira (à vista no Cartão Magalu) — Caio');
     });
 
     test('da Casa não vira compra de 1 parcela: é despesa comum', () {
@@ -394,7 +394,7 @@ void main() {
     test('a fatura reconhece a compra e não lança de novo, mesmo com outro nome', () async {
       final card = _card(owner: 'kelvynn');
       await repository.createInstallmentPurchase(
-        _build(count: 1, card: card, debtor: 'cristiano'),
+        _build(count: 1, card: card, debtor: 'caio'),
       );
 
       final session = await review(card, _october, [
@@ -411,7 +411,7 @@ void main() {
     test('mesmo valor em outra data é outra compra', () async {
       final card = _card(owner: 'kelvynn');
       await repository.createInstallmentPurchase(
-        _build(count: 1, card: card, debtor: 'cristiano'),
+        _build(count: 1, card: card, debtor: 'caio'),
       );
       final session = await review(card, _october, [
         _line('a', DateTime(2026, 9, 25), 'MAGAZINE LUIZA', 100000),
@@ -438,7 +438,7 @@ void main() {
 
     test('do morador no cartão da Casa: os empréstimos da compra vão junto', () async {
       final before = (await p2p.getLoans()).length;
-      final purchase = _build(debtor: 'cristiano');
+      final purchase = _build(debtor: 'caio');
       await repository.createInstallmentPurchase(purchase);
       expect((await p2p.getLoans()).length, before + 10);
 
@@ -461,7 +461,7 @@ void main() {
   });
 
   test('Próximos ciclos não projeta de novo o empréstimo da compra do morador', () async {
-    await repository.createInstallmentPurchase(_build(debtor: 'cristiano'));
+    await repository.createInstallmentPurchase(_build(debtor: 'caio'));
     final forecast = const UpcomingCyclesBuilder().build(
       schedule: schedule,
       expensesByCycle: const {},

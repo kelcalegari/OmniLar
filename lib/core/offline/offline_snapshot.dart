@@ -61,6 +61,17 @@ class OfflineSnapshot {
   /// Se o código atual roda dentro de [cacheOnly].
   bool get isCacheOnly => Zone.current[_cacheOnlyZoneKey] == true;
 
+  static const _serverRequiredZoneKey = #omnilarSnapshotServerRequired;
+
+  /// Roda [body] só com dados do servidor: leitura que falha dá erro em vez de
+  /// voltar a cópia guardada ou um valor vazio. Usado ao gravar o fechamento,
+  /// que não pode ser calculado com números antigos.
+  Future<T> requireServer<T>(Future<T> Function() body) =>
+      runZoned(body, zoneValues: {_serverRequiredZoneKey: true});
+
+  /// Se o código atual roda dentro de [requireServer].
+  bool get isServerRequired => Zone.current[_serverRequiredZoneKey] == true;
+
   Future<Object?> _readThrough(String key, Future<Object?> Function() fetch) async {
     final userId = currentUserId();
     if (userId == null) return fetch();
@@ -77,6 +88,7 @@ class OfflineSnapshot {
       unawaited(_save(storageKey, data));
       return data;
     } catch (e) {
+      if (isServerRequired) rethrow;
       final cached = await _read(storageKey);
       if (cached == null) rethrow;
       _markStale(key, cached.savedAt);

@@ -2,7 +2,7 @@
 -- 0053: Regras aprendidas da importação de fatura
 -- Descrição:
 --   A cada fatura o usuário repetia as mesmas decisões: "Posto Ipiranga é do
---   Cristiano", "Enel é Contas". Agora o que foi decidido para um
+--   Caio", "Enel é Contas". Agora o que foi decidido para um
 --   estabelecimento fica guardado e é aplicado nas próximas importações.
 --
 --   A regra vale para um cartão ou conta: a mesma loja pode ser empréstimo no
