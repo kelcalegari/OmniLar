@@ -158,7 +158,15 @@ drop policy if exists "payment_methods_insert_member" on public.payment_methods;
 create policy "payment_methods_insert_member" on public.payment_methods for insert
   with check (public.is_house_member(house_id));
 
--- Excluir forma de pagamento: administrador, dono dela ou quem a criou
+-- Mudar ou excluir forma de pagamento: administrador, dono dela ou quem a criou
+-- Produção já não tinha as duas políticas abertas a qualquer morador; banco novo tinha
+drop policy if exists "payment_methods_update_member" on public.payment_methods;
+drop policy if exists "payment_methods_update_owner_or_admin" on public.payment_methods;
+create policy "payment_methods_update_owner_or_admin" on public.payment_methods for update
+  using (public.is_house_member(house_id) and (public.is_house_admin(house_id)
+    or owner_id = (select auth.uid()) or created_by = (select auth.uid())))
+  with check (public.is_house_member(house_id) and (public.is_house_admin(house_id)
+    or owner_id = (select auth.uid()) or created_by = (select auth.uid())));
 drop policy if exists "payment_methods_delete_member" on public.payment_methods;
 drop policy if exists "payment_methods_delete_owner_or_admin" on public.payment_methods;
 create policy "payment_methods_delete_owner_or_admin" on public.payment_methods for delete
@@ -1523,3 +1531,9 @@ revoke execute on function public.reserve_ai_usage(uuid, uuid, text, text) from 
 grant execute on function public.reserve_ai_usage(uuid, uuid, text, text) to service_role;
 
 notify pgrst, 'reload schema';
+
+-- Sobras de produção: versão antiga do resumo semanal (trocada na 0099) e
+-- funções de gatilho que o visitante sem login conseguia chamar
+drop function if exists public.notification_sched_weekly(uuid, date);
+revoke execute on function public.guard_savings_vault_quota() from public, anon, authenticated;
+revoke execute on function public.notifications_member_alert_gate() from public, anon, authenticated;
