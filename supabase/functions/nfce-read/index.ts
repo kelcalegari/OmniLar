@@ -3,7 +3,7 @@ import { corsHeaders } from '../_shared/cors.ts';
 import { GeminiProvider, GeminiQuotaExhaustedError } from '../_shared/ai_provider.ts';
 import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { maskSensitiveData } from '../_shared/mask.ts';
-import { checkAiDailyQuota, recordAiUsage } from '../_shared/usage.ts';
+import { recordAiUsage, reserveAiQuota } from '../_shared/usage.ts';
 import { AiDisabledError, requireAiAllowed } from '../_shared/ai_gate.ts';
 import { HttpError, requireHouseMember } from '../_shared/auth.ts';
 import {
@@ -91,6 +91,27 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+/** Lê a resposta aos poucos e para assim que passa do tamanho máximo. */
+async function readLimited(res: Response): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  if (res.body) {
+    for await (const chunk of res.body) {
+      size += chunk.length;
+      // Sair do laço cancela o resto do download
+      if (size > MAX_PAGE_BYTES) throw new LookupFailure('unavailable', `página com mais de ${MAX_PAGE_BYTES} bytes`);
+      chunks.push(chunk);
+    }
+  }
+  const buffer = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    buffer.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return buffer;
+}
+
 /** Baixa a página seguindo redirecionamentos, todos dentro de .gov.br. */
 async function fetchPage(start: URL): Promise<{ html: string; url: URL }> {
   let url = start;
@@ -110,28 +131,37 @@ async function fetchPage(start: URL): Promise<{ html: string; url: URL }> {
         },
       });
     } catch (e) {
+      clearTimeout(timer);
+      throw new LookupFailure('unavailable', controller.signal.aborted
+        ? `timeout em ${url.host}`
+        : `falha de rede em ${url.host}: ${(e as Error).message}`);
+    }
+
+    // O mesmo prazo vale para o corpo: servidor que manda aos pingos também é cortado
+    let buffer: Uint8Array;
+    try {
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location') || '';
+        const next = allowedUrl(location, url);
+        await res.body?.cancel();
+        if (!next) throw new LookupFailure('unavailable', `redirecionou para fora do governo: ${location}`);
+        url = next;
+        continue;
+      }
+      if (!res.ok) {
+        await res.body?.cancel();
+        throw new LookupFailure('unavailable', `HTTP ${res.status} em ${url.host}`);
+      }
+
+      buffer = await readLimited(res);
+    } catch (e) {
+      if (e instanceof LookupFailure) throw e;
       throw new LookupFailure('unavailable', controller.signal.aborted
         ? `timeout em ${url.host}`
         : `falha de rede em ${url.host}: ${(e as Error).message}`);
     } finally {
       clearTimeout(timer);
     }
-
-    if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get('location') || '';
-      const next = allowedUrl(location, url);
-      await res.body?.cancel();
-      if (!next) throw new LookupFailure('unavailable', `redirecionou para fora do governo: ${location}`);
-      url = next;
-      continue;
-    }
-    if (!res.ok) {
-      await res.body?.cancel();
-      throw new LookupFailure('unavailable', `HTTP ${res.status} em ${url.host}`);
-    }
-
-    const buffer = new Uint8Array(await res.arrayBuffer());
-    if (buffer.length > MAX_PAGE_BYTES) throw new LookupFailure('unavailable', `página de ${buffer.length} bytes`);
     return { html: decodeBody(buffer, res.headers.get('content-type')), url };
   }
   throw new LookupFailure('unavailable', 'redirecionamentos demais');
@@ -142,11 +172,14 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  // Preenchido quando o pedido vai para a IA, para registrar a falha
+  let failedUsage: Parameters<typeof recordAiUsage>[0] | undefined;
+
   try {
     const body = await req.json();
     const { url: rawUrl, userApiKey, userModel, houseId: requestedHouseId, allowAi } = body;
 
-    const { userId, houseId, supabaseClient } = await requireHouseMember(req, requestedHouseId);
+    const { userId, houseId } = await requireHouseMember(req, requestedHouseId);
 
     const start = typeof rawUrl === 'string' ? allowedUrl(rawUrl.trim()) : null;
     if (!start) {
@@ -195,7 +228,7 @@ serve(async (req) => {
     // Interruptor e teto de gasto do painel (migration 0134): só quando precisa da IA
     await requireAiAllowed('nfce', hasCustomKey);
 
-    const quotaCheck = await checkAiDailyQuota(supabaseClient, houseId, userId, hasCustomKey);
+    const quotaCheck = await reserveAiQuota(houseId, userId, 'nfce', hasCustomKey);
     if (!quotaCheck.allowed) {
       await recordAiUsage({
         houseId,
@@ -212,7 +245,17 @@ serve(async (req) => {
     const provider = hasCustomKey
       ? new GeminiProvider(effectiveApiKey, effectiveModel)
       : new GeminiProvider(undefined, await appModelFor('nfce'), { onModelFallback: fallbackRecorder('nfce') });
+    failedUsage = {
+      houseId,
+      memberId: userId,
+      feature: 'nfce',
+      model: provider.effectiveModel,
+      ownKey: hasCustomKey,
+      status: 'error',
+      reservationId: quotaCheck.reservationId,
+    };
     const response = await provider.generateStructuredJson<NfceAnalysis>(AI_PROMPT + text);
+    failedUsage = undefined;
     await recordAiUsage({
       houseId,
       memberId: userId,
@@ -221,6 +264,7 @@ serve(async (req) => {
       usage: response.usage,
       ownKey: hasCustomKey,
       status: 'success',
+      reservationId: quotaCheck.reservationId,
     });
 
     const ai = response.data;
@@ -257,5 +301,8 @@ serve(async (req) => {
     }
     console.error('nfce-read erro inesperado:', error);
     return json({ success: false, reason: 'unavailable', error: MESSAGES.unavailable }, 500);
+  } finally {
+    // Não houve leitura: fica registrado e a vaga na cota volta
+    if (failedUsage) await recordAiUsage(failedUsage);
   }
 });

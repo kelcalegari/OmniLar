@@ -136,6 +136,21 @@ alter policy p2p_loans_update_parties on public.p2p_loans
   using (((lender_id = (select auth.uid())) OR (borrower_id = (select auth.uid())) OR (lender_is_house AND is_house_admin(house_id))))
   with check (((lender_id = (select auth.uid())) OR (borrower_id = (select auth.uid())) OR (lender_is_house AND is_house_admin(house_id))));
 
+-- Estas duas políticas foram criadas à mão em produção, no lugar das de morador:
+-- num banco novo elas nascem aqui
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'public'
+                 and tablename = 'payment_methods' and policyname = 'payment_methods_delete_owner_or_admin') then
+    create policy payment_methods_delete_owner_or_admin on public.payment_methods for delete using (false);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public'
+                 and tablename = 'payment_methods' and policyname = 'payment_methods_update_owner_or_admin') then
+    create policy payment_methods_update_owner_or_admin on public.payment_methods for update using (false);
+  end if;
+end;
+$$;
+
 alter policy payment_methods_delete_owner_or_admin on public.payment_methods
   using ((is_house_admin(house_id) OR (owner_id = (select auth.uid())) OR (created_by = (select auth.uid()))));
 

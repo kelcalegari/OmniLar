@@ -3,9 +3,10 @@ import { corsHeaders } from '../_shared/cors.ts';
 import { GeminiProvider, type StructuredAiResponse } from '../_shared/ai_provider.ts';
 import { appModelFor, fallbackRecorder } from '../_shared/ai_settings.ts';
 import { maskSensitiveData } from '../_shared/mask.ts';
-import { checkAiDailyQuota, recordAiUsage } from '../_shared/usage.ts';
+import { recordAiUsage, reserveAiQuota } from '../_shared/usage.ts';
 import { AiDisabledError, aiDisabledBody, requireAiAllowed } from '../_shared/ai_gate.ts';
 import { HttpError, requireHouseMember } from '../_shared/auth.ts';
+import { fixReadingYears } from './dates.ts';
 
 // ~7,5 MB de arquivo em base64
 const MAX_FILE_BASE64_CHARS = 10_000_000;
@@ -40,7 +41,7 @@ export interface LineClassification {
   category_id: string | null;
 }
 
-const READ_PROMPT = (sourceType: string) => `
+const READ_PROMPT = (sourceType: string, today: string) => `
 Você lê ${sourceType === 'bank_statement' ? 'extratos de conta bancária' : 'faturas de cartão de crédito'} brasileiros para o Omni Lar, um app de finanças de casas compartilhadas.
 Extraia TODOS os lançamentos do documento, na ordem em que aparecem, sem resumir, agrupar nem inventar linhas.
 
@@ -51,7 +52,7 @@ REGRAS:
    - "refund": estorno ou crédito de uma compra.
    - "payment": pagamento da fatura (na fatura: "pagamento recebido"; no extrato: saída que paga a fatura de um cartão).
    - "income": entrada na conta (Pix recebido, salário, transferência recebida).
-3. "date" é a data do lançamento no formato YYYY-MM-DD. Se o documento mostrar só dia e mês, use o ano do período do documento. NUNCA use anos de rodapé, copyright ou avisos legais (ex: "© 2020"). Se o ano não for explícito na fatura, use o ano corrente (${new Date().getFullYear()}).
+3. "date" é a data do lançamento no formato YYYY-MM-DD. Se o documento mostrar só dia e mês, use o ano do período do documento. NUNCA use anos de rodapé, copyright ou avisos legais (ex: "© 2020"). Se o ano não for explícito, escolha o que deixa o lançamento antes do vencimento e não depois de hoje (${today}): compra de 20/12 em fatura que vence em janeiro é do ano anterior ao do vencimento.
 4. "description" é o texto do lançamento exatamente como aparece, sem a data e sem o valor.
 5. Compra parcelada ("03/10", "Parcela 3 de 10"): preencha "installment_number" e "installments_total"; senão, null.
 6. NÃO inclua linhas de saldo, subtotal, total, limite, encargos projetados nem lançamentos futuros.
@@ -156,6 +157,11 @@ export function sanitizeClassification(
   return result;
 }
 
+/** Hoje em Brasília, YYYY-MM-DD. */
+function todayInBrazil(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -168,11 +174,14 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  // Preenchido quando o pedido vai para a IA, para registrar a falha
+  let failedUsage: Parameters<typeof recordAiUsage>[0] | undefined;
+
   try {
     const body = await req.json();
     const { mode, userApiKey, userModel, houseId: requestedHouseId } = body;
 
-    const { userId, houseId, supabaseClient } = await requireHouseMember(req, requestedHouseId);
+    const { userId, houseId } = await requireHouseMember(req, requestedHouseId);
 
     if (mode !== 'read' && mode !== 'classify') {
       return json({ success: false, error: 'Modo inválido.' }, 400);
@@ -187,7 +196,7 @@ serve(async (req) => {
     await requireAiAllowed('import', hasCustomKey);
 
     // Cota diária da casa (só quando usa a chave do sistema)
-    const quotaCheck = await checkAiDailyQuota(supabaseClient, houseId, userId, hasCustomKey);
+    const quotaCheck = await reserveAiQuota(houseId, userId, 'import', hasCustomKey);
     if (!quotaCheck.allowed) {
       await recordAiUsage({
         houseId,
@@ -213,8 +222,18 @@ serve(async (req) => {
     const provider = hasCustomKey
       ? new GeminiProvider(effectiveApiKey, effectiveModel)
       : new GeminiProvider(undefined, await appModelFor('import'), { onModelFallback: fallbackRecorder('import') });
-    const recordSuccess = (response: StructuredAiResponse<unknown>) =>
-      recordAiUsage({
+    failedUsage = {
+      houseId,
+      memberId: userId,
+      feature: 'import',
+      model: provider.effectiveModel,
+      ownKey: hasCustomKey,
+      status: 'error',
+      reservationId: quotaCheck.reservationId,
+    };
+    const recordSuccess = (response: StructuredAiResponse<unknown>) => {
+      failedUsage = undefined;
+      return recordAiUsage({
         houseId,
         memberId: userId,
         feature: 'import',
@@ -222,7 +241,9 @@ serve(async (req) => {
         usage: response.usage,
         ownKey: hasCustomKey,
         status: 'success',
+        reservationId: quotaCheck.reservationId,
       });
+    };
 
     if (mode === 'read') {
       const { fileBase64, mimeType, sourceType } = body;
@@ -233,14 +254,15 @@ serve(async (req) => {
         return json({ success: false, error: 'Arquivo grande demais para leitura. Envie um arquivo menor.' }, 413);
       }
 
+      const today = todayInBrazil();
       const response = await provider.generateStructuredJson<unknown>(
-        READ_PROMPT(sourceType === 'bank_statement' ? 'bank_statement' : 'credit_card'),
+        READ_PROMPT(sourceType === 'bank_statement' ? 'bank_statement' : 'credit_card', today),
         fileBase64,
         typeof mimeType === 'string' && mimeType ? mimeType : 'application/pdf',
       );
       await recordSuccess(response);
 
-      const reading = sanitizeReading(response.data);
+      const reading = fixReadingYears(sanitizeReading(response.data), today);
       if (reading.lines.length === 0) {
         return json(
           {
@@ -285,5 +307,8 @@ serve(async (req) => {
     }
     const status = typeof error?.status === 'number' ? error.status : 500;
     return json({ success: false, error: error?.message || 'Erro inesperado na leitura por IA.' }, status);
+  } finally {
+    // Não houve leitura: fica registrado e a vaga na cota volta
+    if (failedUsage) await recordAiUsage(failedUsage);
   }
 });

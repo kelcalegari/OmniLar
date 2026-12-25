@@ -32,14 +32,39 @@ jobs:
   supabase-validation:
     name: Supabase Migrations Validation
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Verify Migrations SQL Presence
+      - name: Apply Migrations on Empty Database & Run Security Tests
+        run: bash supabase/tests/run.sh
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Check & Test Edge Functions
         run: |
-          echo "Validating SQL migration files presence..."
-          ls -la supabase/migrations/
+          deno check supabase/functions/*/index.ts
+          deno test --allow-env supabase/functions/
 
   supabase-deploy:
     name: Apply Supabase Migrations

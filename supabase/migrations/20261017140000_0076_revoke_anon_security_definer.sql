@@ -29,8 +29,15 @@ revoke execute on function public.delete_house_expense(uuid, text) from public, 
 grant execute on function public.delete_house_expense(uuid, text) to authenticated, service_role;
 revoke execute on function public.is_event_creator(uuid, uuid) from public, anon;
 grant execute on function public.is_event_creator(uuid, uuid) to authenticated, service_role;
-revoke execute on function public.is_event_house_member(uuid, uuid) from public, anon;
-grant execute on function public.is_event_house_member(uuid, uuid) to authenticated, service_role;
+-- Criada à mão em produção: num banco novo ela não existe
+do $$
+begin
+  if to_regprocedure('public.is_event_house_member(uuid, uuid)') is not null then
+    revoke execute on function public.is_event_house_member(uuid, uuid) from public, anon;
+    grant execute on function public.is_event_house_member(uuid, uuid) to authenticated, service_role;
+  end if;
+end;
+$$;
 revoke execute on function public.is_event_participant(uuid, uuid) from public, anon;
 grant execute on function public.is_event_participant(uuid, uuid) to authenticated, service_role;
 revoke execute on function public.is_house_admin(uuid) from public, anon;
